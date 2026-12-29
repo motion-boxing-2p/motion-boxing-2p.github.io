@@ -224,7 +224,7 @@
   #toolbar {
     position: absolute; z-index: 12; left: 50%; transform: translateX(-50%);
     top: 80px;
-    display: flex; align-items: center; gap: 5px;
+    display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 5px; row-gap: 4px;
     padding: 4px 5px;
     border-radius: 14px;
     background: rgba(8, 7, 24, .62);
@@ -603,14 +603,17 @@
 
   /* ---------- Narrow phones ---------- */
   @media (max-width: 760px) {
-    .start-panel { grid-template-columns: minmax(0, 1fr); width: min(520px, 100%); column-gap: 0; row-gap: 10px; padding: 20px 14px 14px; }
+    .start-panel { grid-template-columns: minmax(0, 1fr); width: min(520px, 100%); column-gap: 0; row-gap: 7px; padding: 14px 14px 10px; }
+    .privacy { font-size: 10px; line-height: 1.35; }
     .start-hero { align-items: center; text-align: center; }
     .brand { padding-right: 36px; }
     h1 { font-size: clamp(30px, 9.6vw, 42px); }
-    .hero-chips { justify-content: center; }
-    .hero-note { text-align: center; }
+    .tagline { margin-top: 6px; font-size: 13px; line-height: 1.45; }
+    .hero-chips { justify-content: center; margin-top: 8px; gap: 5px; }
+    .hero-note { margin-top: 6px; text-align: center; font-size: 11.5px; line-height: 1.45; }
+    .start-controls { gap: 7px; }
     .setting.two-col { gap: 8px; }
-    .segmented button { font-size: 12px; min-height: 38px; }
+    .segmented button { font-size: 12px; min-height: 36px; }
     .segmented button {
       white-space: normal; line-height: 1.15; word-break: keep-all; padding: 2px 4px;
     }
@@ -676,6 +679,8 @@
   <!-- Floating toolbar -->
   <div id="toolbar" hidden>
     <span id="mode-badge" class="mode-badge">📷 카메라 모션 · 2인 대전</span>
+    <button id="btn-dist" class="chip" type="button" aria-label="카메라 거리 전환">🛋 거리 <b id="dist-label">소파 2.4m</b></button>
+    <button id="btn-height" class="chip" type="button" aria-label="포커스 높이 전환">↕ 높이 <b id="height-label">가운데</b></button>
     <button id="btn-sens" class="chip" type="button" aria-label="모션 감도 바꾸기">🎚 감도 <b id="sens-label">보통</b></button>
     <button id="btn-mute" class="icon-btn" type="button" aria-label="음소거" aria-pressed="false">🔊</button>
     <button id="btn-full" class="icon-btn" type="button" aria-label="전체화면">⛶</button>
@@ -740,7 +745,7 @@
         </div>
         <p class="tagline">TV 앞에 둘이 서서 <b>1인칭 분할 시점</b>으로<br><b class="c1">왼쪽 P1</b> · <b class="c2">오른쪽 P2</b> 주먹으로 대결!</p>
         <div class="hero-chips" aria-hidden="true">
-          <span>⬆ 위쪽 스윙 = 잽 👊</span><span>💥 큰 스윙 = 훅</span><span>🛡 가운데 아래 = 가드</span>
+          <span>⬆ 위쪽 스윙 = 잽 👊</span><span>💥 큰 스윙 = 훅</span><span>🛡 가운데 아래 = 가드</span><span>🛋 소파 2.4m 양손 포커스</span>
         </div>
         <p class="hero-note">화면이 <b>좌우 1인칭 시점</b>으로 나뉘어요. 왼쪽은 P1이 보는 <b>스트리트 챔프</b>, 오른쪽은 P2가 보는 <b>스피디 파이터</b>! 카메라가 없으면 <b>터치·키보드</b>로도 대전!</p>
       </div>
@@ -773,6 +778,23 @@
             <div class="segmented" id="time-options" role="group" aria-label="라운드 시간 선택">
               <button type="button" data-time="45" aria-pressed="false">45초</button>
               <button type="button" data-time="60" class="active" aria-pressed="true">60초</button>
+            </div>
+          </div>
+        </div>
+        <div class="setting two-col">
+          <div>
+            <div class="setting-head"><span class="setting-label">거리</span><span class="setting-hint">양손 포커스</span></div>
+            <div class="segmented" id="dist-options" role="group" aria-label="카메라 거리 선택">
+              <button type="button" data-dist="sofa" class="active" aria-pressed="true">소파 2.4m</button>
+              <button type="button" data-dist="near" aria-pressed="false">가까이</button>
+            </div>
+          </div>
+          <div>
+            <div class="setting-head"><span class="setting-label">높이</span><span class="setting-hint">소파 ±10%</span></div>
+            <div class="segmented" id="height-options" role="group" aria-label="포커스 높이 선택">
+              <button type="button" data-height="up" aria-pressed="false">위</button>
+              <button type="button" data-height="mid" class="active" aria-pressed="true">가운데</button>
+              <button type="button" data-height="down" aria-pressed="false">아래</button>
             </div>
           </div>
         </div>
@@ -902,14 +924,34 @@
   };
   var SENS_ORDER = ['low', 'normal', 'high'];
 
-  /* Camera zones in the 160x120 oriented analysis frame (8px center dead band) */
-  var ZONE_BOUNDS = [ { x0: 0, x1: 78 }, { x0: 82, x1: 160 } ];
-  var ZONE_W = 78;
-  var ZONE_PIXELS = ZONE_W * MH;                   // 9360 px per player zone
-  var ZONE_TOP_Y = 58;                             // top band -> jab zone
-  var ZONE_TOP_PIXELS = ZONE_W * ZONE_TOP_Y;       // 4524
-  var ZONE_LOW_Y = 50;                             // centre/lower band -> hook / guard zone
-  var ZONE_LOW_PIXELS = ZONE_W * (MH - ZONE_LOW_Y); // 5460
+  /* Sofa 2.4m dual-hand focus ROI (~38% of the old full-width zone: 55x65 of 160x120).
+     The same hand motion fills ~2.6x more of the compact ROI, so the ratio thresholds
+     are re-tuned for a seated pair on a sofa 240cm from the TV camera. */
+  var SENS_SOFA = {
+    low:    { jabRatio: 0.058, hookRatio: 0.112, guardRatio: 0.024 },
+    normal: { jabRatio: 0.036, hookRatio: 0.072, guardRatio: 0.016 },
+    high:   { jabRatio: 0.022, hookRatio: 0.045, guardRatio: 0.010 }
+  };
+
+  /* Camera zones in the 160x120 oriented analysis frame (rotate-then-mirror applied).
+     sofa (default): compact upper-body / dual-hand focus per seated player, 4% centre dead band.
+       P1 x 14%..48%, P2 x 52%..86%, y 26%..80% (height fine-tune shifts y by +-10%).
+     near: previous full left/right split — P1 x 0..48%, P2 x 52..100%, y 0..100%. */
+  var ROI_MODES = {
+    sofa: {
+      label: '소파 2.4m',
+      p1: { x0: 0.14, x1: 0.48, y0: 0.26, y1: 0.80 },
+      p2: { x0: 0.52, x1: 0.86, y0: 0.26, y1: 0.80 }
+    },
+    near: {
+      label: '가까이',
+      p1: { x0: 0.00, x1: 0.48, y0: 0.00, y1: 1.00 },
+      p2: { x0: 0.52, x1: 1.00, y0: 0.00, y1: 1.00 }
+    }
+  };
+  var HEIGHT_ORDER = ['up', 'mid', 'down'];
+  var HEIGHT_LABEL = { up: '위', mid: '가운데', down: '아래' };
+  var HEIGHT_SHIFT = { up: -0.10, mid: 0, down: 0.10 };
   var MASK = new Uint8Array(MW * MH);
 
   var CAM_ROTS = [0, 90, 180, 270];
@@ -969,6 +1011,8 @@
   var winsNeeded = 2;            // 1 | 2
   var roundSeconds = 60;         // 45 | 60
   var sensKey = 'normal';
+  var distKey = 'sofa';          // sofa (2.4m dual-hand focus, default) | near
+  var heightKey = 'mid';         // up | mid | down (sofa ROI vertical fine-tune +-10%)
   var muted = false;
   var camRot = 0;                // 0 | 90 | 180 | 270 (clockwise)
   var camMirror = true;          // horizontal mirror in oriented frame
@@ -1030,12 +1074,13 @@
   }
 
   function newZone(i) {
-    var b = ZONE_BOUNDS[i];
     return {
-      i: i, x0: b.x0, x1: b.x1,
-      moved: 0, rAll: 0, rTop: 0, rLow: 0, zeroRun: 0, lastMoveAt: 0,
-      e: 0, eS: 0, needJ: SENS[sensKey].jabRatio, needH: SENS[sensKey].hookRatio,
-      cx: ZONE_W / 2, cy: MH / 2, cxS: ZONE_W / 2, cyS: MH / 2,
+      i: i, x0: 0, x1: MW, y0: 0, y1: MH, roiW: MW, roiH: MH, roiPixels: MW * MH,
+      topEnd: 0, midEnd: 0, lowStart: 0, topPixels: 1, midPixels: 1, lowPixels: 1,
+      roiPct: { x0: 0, x1: 100, y0: 0, y1: 100 },
+      moved: 0, rAll: 0, rTop: 0, rMid: 0, rLow: 0, zeroRun: 0, lastMoveAt: 0,
+      e: 0, eS: 0, needJ: SENS[sensKey].jabRatio, needH: SENS[sensKey].hookRatio, needG: SENS[sensKey].guardRatio,
+      cx: MW / 2, cy: MH / 2, cxS: MW / 2, cyS: MH / 2,
       cooldownUntil: 0, resetAt: 0,
       guardAcc: 0, guardUntil: 0, rippleCd: 0,
       lastAttackAt: -1e9, lastAttackType: '',
@@ -1046,6 +1091,46 @@
 
   var players = [newPlayer(0), newPlayer(1)];
   var zones = [newZone(0), newZone(1)];
+
+  /* ---------- Distance / height ROI helpers ---------- */
+  function zoneThresholds() {
+    var base = SENS[sensKey] || SENS.normal;
+    var t = (distKey === 'sofa' && SENS_SOFA[sensKey]) ? SENS_SOFA[sensKey] : base;
+    return { jab: t.jabRatio, hook: t.hookRatio, guard: t.guardRatio, pixThresh: base.pixThresh };
+  }
+
+  function roiRect(i) {
+    var d = ROI_MODES[distKey] || ROI_MODES.sofa;
+    var r = i === 0 ? d.p1 : d.p2;
+    var shift = distKey === 'sofa' ? (HEIGHT_SHIFT[heightKey] || 0) : 0;
+    return {
+      x0: r.x0, x1: r.x1,
+      y0: clamp(r.y0 + shift, 0, 1), y1: clamp(r.y1 + shift, 0, 1)
+    };
+  }
+
+  function applyZoneBounds() {
+    for (var i = 0; i < 2; i++) {
+      var r = roiRect(i), z = zones[i];
+      z.x0 = Math.round(r.x0 * MW); z.x1 = Math.round(r.x1 * MW);
+      z.y0 = Math.round(r.y0 * MH); z.y1 = Math.round(r.y1 * MH);
+      z.roiW = Math.max(1, z.x1 - z.x0); z.roiH = Math.max(1, z.y1 - z.y0);
+      z.roiPixels = z.roiW * z.roiH;
+      // vertical bands inside the ROI: top -> jab, mid/low -> hook / guard
+      z.topEnd = z.y0 + Math.max(1, Math.round(z.roiH * 0.48));
+      z.midEnd = z.y0 + Math.max(2, Math.round(z.roiH * 0.80));
+      z.lowStart = z.y0 + Math.max(1, Math.round(z.roiH * 0.42));
+      if (z.midEnd <= z.topEnd) z.midEnd = Math.min(z.y1, z.topEnd + 1);
+      z.topPixels = z.roiW * Math.max(1, z.topEnd - z.y0);
+      z.midPixels = z.roiW * Math.max(1, z.midEnd - z.topEnd);
+      z.lowPixels = z.roiW * Math.max(1, z.y1 - z.lowStart);
+      z.roiPct = { x0: r.x0 * 100, x1: r.x1 * 100, y0: r.y0 * 100, y1: r.y1 * 100 };
+      var th = zoneThresholds();
+      z.needJ = th.jab; z.needH = th.hook; z.needG = th.guard;
+      z.cx = z.x0 + z.roiW / 2; z.cy = z.y0 + z.roiH / 2;
+      z.cxS = z.cx; z.cyS = z.cy;
+    }
+  }
 
   /* =========================================================
      Storage / settings
@@ -1061,6 +1146,8 @@
           if (Number(o.rounds) === 1 || Number(o.rounds) === 3) maxRounds = Number(o.rounds);
           if (Number(o.time) === 45 || Number(o.time) === 60) roundSeconds = Number(o.time);
           if (o.sens && SENS[o.sens]) sensKey = o.sens;
+          if (o.dist === 'sofa' || o.dist === 'near') distKey = o.dist;
+          if (o.height === 'up' || o.height === 'mid' || o.height === 'down') heightKey = o.height;
           if (CAM_ROTS.indexOf(Number(o.camRot)) >= 0) camRot = Number(o.camRot);
           if (typeof o.camMirror === 'boolean') camMirror = o.camMirror;
         }
@@ -1072,7 +1159,7 @@
   function saveSettings() {
     writeStore(SETTINGS_KEY, JSON.stringify({
       versus: versus, input: mode, rounds: maxRounds, time: roundSeconds,
-      sens: sensKey, camRot: camRot, camMirror: camMirror
+      sens: sensKey, dist: distKey, height: heightKey, camRot: camRot, camMirror: camMirror
     }));
   }
   function saveMute() { writeStore(MUTE_KEY, muted ? '1' : '0'); }
@@ -1314,13 +1401,13 @@
      ========================================================= */
   function resetDetectors(now) {
     hasPrev = false;
-    var cfg = SENS[sensKey];
+    var cfg = zoneThresholds();
     for (var i = 0; i < 2; i++) {
       var z = zones[i];
-      z.moved = 0; z.rAll = 0; z.rTop = 0; z.rLow = 0; z.zeroRun = 0; z.lastMoveAt = 0;
+      z.moved = 0; z.rAll = 0; z.rTop = 0; z.rMid = 0; z.rLow = 0; z.zeroRun = 0; z.lastMoveAt = 0;
       z.e = 0; z.eS = 0;
-      z.needJ = cfg.jabRatio; z.needH = cfg.hookRatio;
-      z.cx = ZONE_W / 2; z.cy = MH / 2; z.cxS = ZONE_W / 2; z.cyS = MH / 2;
+      z.needJ = cfg.jab; z.needH = cfg.hook; z.needG = cfg.guard;
+      z.cx = z.x0 + z.roiW / 2; z.cy = z.y0 + z.roiH / 2; z.cxS = z.cx; z.cyS = z.cy;
       z.cooldownUntil = now + REARM_COOLDOWN_MS;
       z.resetAt = now;
       z.guardAcc = 0; z.guardUntil = 0; z.rippleCd = 0;
@@ -1795,7 +1882,8 @@
     if (!hasPrev) { PREV.set(CURR); hasPrev = true; return; }
 
     // Punch-target style binary pixel-difference mask
-    var pixThresh = SENS[sensKey].pixThresh;
+    var th = zoneThresholds();
+    var pixThresh = th.pixThresh;
     for (i = 0; i < MW * MH; i++) {
       var d = CURR[i] - PREV[i];
       if (d < 0) d = -d;
@@ -1803,34 +1891,39 @@
     }
     PREV.set(CURR);
 
-    var guardCut = SENS[sensKey].guardRatio * 0.45;
+    // Every ratio is relative to this player's own focus ROI (and its bands),
+    // so empty background around a seated pair at 2.4m no longer dilutes the motion.
+    var guardCut = th.guard * 0.45;
     for (var zi = 0; zi < 2; zi++) {
       var z = zones[zi];
-      var x0 = z.x0, x1 = z.x1;
-      var moved = 0, movedTop = 0, movedLow = 0, sx = 0, sy = 0;
-      for (var y = 0; y < MH; y++) {
+      var x0 = z.x0, x1 = z.x1, y0 = z.y0, y1 = z.y1;
+      var moved = 0, movedTop = 0, movedMid = 0, movedLow = 0, sx = 0, sy = 0;
+      for (var y = y0; y < y1; y++) {
         var row = y * MW;
-        var isTop = y < ZONE_TOP_Y;
-        var isLow = y >= ZONE_LOW_Y;
+        var isTop = y < z.topEnd;
+        var isMid = y >= z.topEnd && y < z.midEnd;
+        var isLow = y >= z.lowStart;
         for (var x = x0; x < x1; x++) {
           if (MASK[row + x]) {
             moved++;
             sx += (x - x0); sy += y;
             if (isTop) movedTop++;
-            else if (isLow) movedLow++;
+            if (isMid) movedMid++;
+            if (isLow) movedLow++;
           }
         }
       }
       z.moved = moved;
       z.zeroRun = moved === 0 ? z.zeroRun + 1 : 0;
       if (moved > 0) z.lastMoveAt = now;
-      z.rAll = moved / ZONE_PIXELS;
-      z.rTop = movedTop / ZONE_TOP_PIXELS;
-      z.rLow = movedLow / ZONE_LOW_PIXELS;
+      z.rAll = moved / z.roiPixels;
+      z.rTop = movedTop / z.topPixels;
+      z.rMid = movedMid / z.midPixels;
+      z.rLow = movedLow / z.lowPixels;
       z.e = z.rAll;
       z.eS = lerp(z.eS, z.rAll, 0.5);
       if (moved > 0) {
-        z.cx = sx / moved; z.cy = sy / moved;
+        z.cx = z.x0 + sx / moved; z.cy = sy / moved;
         z.cxS = lerp(z.cxS, z.cx, 0.3);
         z.cyS = lerp(z.cyS, z.cy, 0.3);
       }
@@ -1847,11 +1940,11 @@
   }
 
   function zoneLogic(zi, z, dt, now) {
-    var cfg = SENS[sensKey];
-    var jabR = cfg.jabRatio, hookR = cfg.hookRatio, guardR = cfg.guardRatio;
+    var cfg = zoneThresholds();
+    var jabR = cfg.jab, hookR = cfg.hook, guardR = cfg.guard;
     var p = players[zi];
     var isHuman = !(versus === 'ai' && zi === 1);
-    z.needJ = jabR; z.needH = hookR;
+    z.needJ = jabR; z.needH = hookR; z.needG = guardR;
 
     if (!isHuman) {
       z.guardAcc = 0; z.guardUntil = 0;
@@ -1885,18 +1978,18 @@
 
     // --- attacks: instant when the moved-pixel ratio crosses the threshold
     if (state === 'playing' && !cooling && now >= p.attackCdUntil && now >= p.hitstunUntil) {
-      var wantHook = z.rAll >= hookR || z.rLow >= hookR * 1.2;
+      var wantHook = z.rAll >= hookR || z.rMid >= hookR * 1.25 || z.rLow >= hookR * 1.2;
       if (wantHook) {
         if (doAttack(zi, 'hook', 'motion')) {
           z.lastAttackAt = now; z.lastAttackType = 'hook';
           z.guardAcc = 0; z.guardUntil = 0;
-          z.lastTrigger = { type: 'hook', rAll: z.rAll, rTop: z.rTop, rLow: z.rLow, needH: hookR, cx: z.cxS, cy: z.cyS, at: now };
+          z.lastTrigger = { type: 'hook', rAll: z.rAll, rTop: z.rTop, rMid: z.rMid, rLow: z.rLow, needH: hookR, cx: z.cxS, cy: z.cyS, at: now };
         }
       } else if (z.rTop >= jabR) {
         if (doAttack(zi, 'jab', 'motion')) {
           z.lastAttackAt = now; z.lastAttackType = 'jab';
           z.guardAcc = 0; z.guardUntil = 0;
-          z.lastTrigger = { type: 'jab', rAll: z.rAll, rTop: z.rTop, rLow: z.rLow, needJ: jabR, cx: z.cxS, cy: z.cyS, at: now };
+          z.lastTrigger = { type: 'jab', rAll: z.rAll, rTop: z.rTop, rMid: z.rMid, rLow: z.rLow, needJ: jabR, cx: z.cxS, cy: z.cyS, at: now };
         }
       }
     }
@@ -2345,12 +2438,12 @@
   function spawnMotionRipple(zi, z, now) {
     var sc = computeScene();
     var v = sc.views[zi];
-    var nx = clamp(z.cxS / ZONE_W, 0, 1);
-    var ny = clamp(z.cyS / MH, 0, 1);
-    var hookR = Math.max(0.001, SENS[sensKey].hookRatio);
+    // Same oriented analysis frame as the ROI detector and the focus guide box
+    // (rotate-then-mirror already applied to the frame), mapped 0..160 x 0..120 onto the viewport.
+    var x = (z.cxS / MW) * W;
+    var y = (z.cyS / MH) * H;
+    var hookR = Math.max(0.001, zoneThresholds().hook);
     var strength = clamp(z.rAll / hookR, 0, 1.6);
-    var x = v.x0 + nx * v.w;
-    var y = v.y0 + ny * v.h;
     var baseR = Math.max(18, Math.min(v.w, v.h) * 0.075);
     motionRipples.push({
       zi: zi, x: x, y: y,
@@ -3180,6 +3273,65 @@
     c.restore();
   }
 
+  /* ---------- dual-hand focus guide (dashed ROI frame over the camera view) ----------
+     Drawn in the same oriented 160x120 analysis frame as the detector ROI
+     (rotate-then-mirror applied to the frame) mapped onto the viewport. */
+  function drawFocusGuides(now) {
+    if (mode !== 'camera') return;
+    var c = gctx;
+    var fs = Math.round(clamp(W * 0.0105, 10, 13));
+    for (var i = 0; i < 2; i++) {
+      var z = zones[i];
+      if (z.x1 <= z.x0 || z.y1 <= z.y0) continue;
+      var rgb = i === 0 ? '47,240,255' : '255,90,64';
+      var x = (z.x0 / MW) * W, y = (z.y0 / MH) * H;
+      var w = ((z.x1 - z.x0) / MW) * W, h = ((z.y1 - z.y0) / MH) * H;
+      var active = z.status === 'attack' || z.status === 'guard';
+      var rad = Math.round(clamp(Math.min(w, h) * 0.09, 10, 18));
+      c.save();
+      // faint inner tint so the focus area reads on a busy camera feed
+      c.fillStyle = 'rgba(' + rgb + ',' + (active ? 0.075 : 0.035) + ')';
+      rr(c, x, y, w, h, rad); c.fill();
+      // soft dotted focus frame
+      c.strokeStyle = 'rgba(' + rgb + ',' + (active ? 0.74 : 0.44) + ')';
+      c.lineWidth = active ? 2.6 : 2;
+      c.shadowColor = 'rgba(' + rgb + ',0.85)'; c.shadowBlur = active ? 14 : 7;
+      c.setLineDash([Math.max(6, fs * 0.8), Math.max(5, fs * 0.65)]);
+      rr(c, x, y, w, h, rad); c.stroke();
+      c.setLineDash([]);
+      // brighter corner brackets
+      c.shadowBlur = 0;
+      c.strokeStyle = 'rgba(' + rgb + ',0.92)';
+      c.lineWidth = Math.max(2.4, fs * 0.24);
+      c.lineCap = 'round';
+      var bl = Math.min(Math.min(w, h) * 0.22, fs * 2.2);
+      var pts = [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]];
+      for (var k = 0; k < 4; k++) {
+        var p = pts[k];
+        c.beginPath();
+        c.moveTo(p[0] + p[2] * bl, p[1]);
+        c.lineTo(p[0] + p[2] * 3, p[1] + p[3] * 3);
+        c.lineTo(p[0], p[1] + p[3] * bl);
+        c.stroke();
+      }
+      // small label pill inside the top edge (P1 left / P2 right)
+      var label = (i === 0 ? 'P1' : 'P2') + ' · ' + (distKey === 'sofa' ? '양손 포커스' : '가까이 구역');
+      c.font = '900 ' + fs + 'px ' + FONT;
+      c.textAlign = 'left'; c.textBaseline = 'middle';
+      var tw = c.measureText(label).width;
+      var ph = fs + 7, pw = tw + 12;
+      var px = i === 0 ? x + fs * 0.8 : x + w - pw - fs * 0.8;
+      var py = y + fs * 0.7;
+      c.fillStyle = 'rgba(6,10,24,0.52)';
+      rr(c, px, py, pw, ph, ph / 2); c.fill();
+      c.strokeStyle = 'rgba(' + rgb + ',0.55)'; c.lineWidth = 1;
+      rr(c, px, py, pw, ph, ph / 2); c.stroke();
+      c.fillStyle = 'rgba(' + rgb + ',0.96)';
+      c.fillText(label, px + 6, py + ph / 2 + 0.5);
+      c.restore();
+    }
+  }
+
   /* ---------- split frame (divider, zone tint, VS medallion) ---------- */
   function drawSplitFrame(sc, now) {
     var c = gctx, mid = W / 2;
@@ -3354,6 +3506,7 @@
     }
 
     drawSplitFrame(sc, now);
+    if (mode === 'camera') drawFocusGuides(now);
     drawEffects(now, sc);
 
     if (now < flashUntil) {
@@ -3388,6 +3541,8 @@
       ['#input-options', 'input', mode],
       ['#rounds-options', 'rounds', String(maxRounds)],
       ['#time-options', 'time', String(roundSeconds)],
+      ['#dist-options', 'dist', distKey],
+      ['#height-options', 'height', heightKey],
       ['#sens-options', 'sens', sensKey]
     ];
     for (var g = 0; g < groups.length; g++) {
@@ -3399,6 +3554,8 @@
       }
     }
     $('sens-label').textContent = SENS[sensKey].label;
+    $('dist-label').textContent = (ROI_MODES[distKey] || ROI_MODES.sofa).label;
+    $('height-label').textContent = HEIGHT_LABEL[heightKey] || HEIGHT_LABEL.mid;
     winsNeeded = maxRounds === 1 ? 1 : 2;
     dotsBuiltFor = -1;
     syncCamUI();
@@ -3448,6 +3605,8 @@
     badgeEl.textContent = (mode === 'camera' ? '📷 카메라 모션' : '👆 터치·키보드') + ' · ' + (versus === 'ai' ? '1인 vs AI' : '2인 대전');
     badgeEl.classList.toggle('touch', mode !== 'camera');
     $('btn-sens').hidden = mode !== 'camera';
+    $('btn-dist').hidden = mode !== 'camera';
+    $('btn-height').hidden = mode !== 'camera';
 
     $('round-label').textContent = maxRounds === 1 ? '단판 승부' : ('ROUND ' + roundNo + ' / ' + maxRounds);
 
@@ -3480,6 +3639,22 @@
   function setSens(v) {
     if (!SENS[v]) return;
     sensKey = v; syncSettingsUI(); saveSettings(); sfx.beep(660, 0.05);
+  }
+  function setDist(v) {
+    if (v !== 'sofa' && v !== 'near') return;
+    if (distKey === v) return;
+    distKey = v;
+    applyZoneBounds();
+    resetDetectors(performance.now());   // re-arm with the short 500ms safety cooldown
+    syncSettingsUI(); saveSettings(); sfx.beep(660, 0.05);
+  }
+  function setHeight(v) {
+    if (v !== 'up' && v !== 'mid' && v !== 'down') return;
+    if (heightKey === v) return;
+    heightKey = v;
+    applyZoneBounds();
+    resetDetectors(performance.now());
+    syncSettingsUI(); saveSettings(); sfx.beep(660, 0.05);
   }
 
   function toggleFullscreen() {
@@ -3576,8 +3751,26 @@
   for (var sb = 0; sb < sensBtns.length; sb++) {
     (function (btn) { btn.addEventListener('click', function () { ensureAudio(); setSens(btn.getAttribute('data-sens')); }); })(sensBtns[sb]);
   }
+  var distBtns = document.querySelectorAll('#dist-options button');
+  for (var db = 0; db < distBtns.length; db++) {
+    (function (btn) { btn.addEventListener('click', function () { ensureAudio(); setDist(btn.getAttribute('data-dist')); }); })(distBtns[db]);
+  }
+  var heightBtns = document.querySelectorAll('#height-options button');
+  for (var hb = 0; hb < heightBtns.length; hb++) {
+    (function (btn) { btn.addEventListener('click', function () { ensureAudio(); setHeight(btn.getAttribute('data-height')); }); })(heightBtns[hb]);
+  }
 
   $('btn-start').addEventListener('click', function () { ensureAudio(); startMatch(); });
+
+  $('btn-dist').addEventListener('click', function () {
+    ensureAudio();
+    setDist(distKey === 'sofa' ? 'near' : 'sofa');
+  });
+  $('btn-height').addEventListener('click', function () {
+    ensureAudio();
+    var idx = HEIGHT_ORDER.indexOf(heightKey);
+    setHeight(HEIGHT_ORDER[(idx + 1) % HEIGHT_ORDER.length]);
+  });
 
   $('btn-sens').addEventListener('click', function () {
     ensureAudio();
@@ -3658,7 +3851,7 @@
           roundNo: roundNo, maxRounds: maxRounds, winsNeeded: winsNeeded, wins: wins.slice(),
           roundWinner: roundWinner, roundReason: roundReason,
           timeLeft: timeLeft, elapsed: elapsed, roundSeconds: roundSeconds,
-          sensKey: sensKey, muted: muted, camRot: camRot, camMirror: camMirror,
+          sensKey: sensKey, distKey: distKey, heightKey: heightKey, muted: muted, camRot: camRot, camMirror: camMirror,
           streamActive: !!(stream && stream.active),
           bannerVisible: !roundBanner.hidden,
           countdownText: $('countdown').textContent,
@@ -3675,8 +3868,11 @@
           }),
           zones: zones.map(function (z) {
             return {
-              e: z.e, eS: z.eS, rAll: z.rAll, rTop: z.rTop, rLow: z.rLow, moved: z.moved,
-              needJ: z.needJ, needH: z.needH,
+              e: z.e, eS: z.eS, rAll: z.rAll, rTop: z.rTop, rMid: z.rMid, rLow: z.rLow, moved: z.moved,
+              needJ: z.needJ, needH: z.needH, needG: z.needG,
+              roi: { x0: z.roiPct.x0, x1: z.roiPct.x1, y0: z.roiPct.y0, y1: z.roiPct.y1 },
+              roiPx: { x0: z.x0, x1: z.x1, y0: z.y0, y1: z.y1, w: z.roiW, h: z.roiH, area: z.roiPixels },
+              bands: { topEnd: z.topEnd, midEnd: z.midEnd, lowStart: z.lowStart, topArea: z.topPixels, midArea: z.midPixels, lowArea: z.lowPixels },
               cx: z.cxS, cy: z.cyS, cooling: now < z.cooldownUntil,
               cooldownMs: Math.max(0, z.cooldownUntil - now),
               guardAcc: z.guardAcc, guard: now < z.guardUntil,
@@ -3711,6 +3907,8 @@
         return { status: z.status, guard: performance.now() < z.guardUntil, lastAttackType: z.lastAttackType, rAll: z.rAll, rTop: z.rTop, rLow: z.rLow };
       },
       resetDetectors: function () { resetDetectors(performance.now()); },
+      setDist: function (v) { setDist(v); return distKey; },
+      setHeight: function (v) { setHeight(v); return heightKey; },
       clearEffects: clearEffects
     };
   }
@@ -3719,6 +3917,7 @@
      Init
      ========================================================= */
   loadPrefs();
+  applyZoneBounds();
   resize();
   syncSettingsUI();
   syncMuteUI();
