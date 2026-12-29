@@ -751,13 +751,13 @@
   <!-- Touch pads (touch / keyboard mode) -->
   <div id="touch-pads" hidden>
     <div class="pad p1" id="pad-p1">
-      <button class="pad-btn" type="button" data-p="0" data-act="jab">👊 잽<kbd>A</kbd></button>
-      <button class="pad-btn" type="button" data-p="0" data-act="hook">💥 훅<kbd>S</kbd></button>
+      <button class="pad-btn" type="button" data-p="0" data-act="left">👈 왼손<kbd>A</kbd></button>
+      <button class="pad-btn" type="button" data-p="0" data-act="right">👉 오른손<kbd>S</kbd></button>
       <button class="pad-btn" type="button" data-p="0" data-act="guard">🛡 가드<kbd>D</kbd></button>
     </div>
     <div class="pad p2" id="pad-p2">
-      <button class="pad-btn" type="button" data-p="1" data-act="jab">👊 잽<kbd>J</kbd></button>
-      <button class="pad-btn" type="button" data-p="1" data-act="hook">💥 훅<kbd>K</kbd></button>
+      <button class="pad-btn" type="button" data-p="1" data-act="left">👈 왼손<kbd>J</kbd></button>
+      <button class="pad-btn" type="button" data-p="1" data-act="right">👉 오른손<kbd>K</kbd></button>
       <button class="pad-btn" type="button" data-p="1" data-act="guard">🛡 가드<kbd>L</kbd></button>
     </div>
   </div>
@@ -787,7 +787,7 @@
         </div>
         <p class="tagline">TV 앞에 둘이 서서 <b>1인칭 분할 시점</b>으로<br><b class="c1">왼쪽 P1</b> · <b class="c2">오른쪽 P2</b> 주먹으로 대결!</p>
         <div class="hero-chips" aria-hidden="true">
-          <span>⬆ 위쪽 스윙 = 잽 👊</span><span>💥 큰 스윙 = 훅</span><span>🛡 가운데 아래 = 가드</span><span>🛋 소파 2.4m 양손 포커스</span>
+          <span>👈 왼손 펀치</span><span>👉 오른손 펀치</span><span>🛡️ 양손 얼굴 막기 = 가드</span><span>🛋 소파 2.4m 양손 포커스</span>
         </div>
         <p class="hero-note">화면이 <b>좌우 1인칭 시점</b>으로 나뉘어요. 왼쪽은 P1이 보는 <b>스트리트 챔프</b>, 오른쪽은 P2가 보는 <b>스피디 파이터</b>! 카메라가 없으면 <b>터치·키보드</b>로도 대전!</p>
       </div>
@@ -857,8 +857,8 @@
           </div>
         </div>
         <div class="keys-hint">
-          <span class="kh p1"><b>P1</b> <kbd>A</kbd>잽 <kbd>S</kbd>훅 <kbd>D</kbd>가드 · 왼쪽 화면 탭</span>
-          <span class="kh p2"><b>P2</b> <kbd>J</kbd>잽 <kbd>K</kbd>훅 <kbd>L</kbd>가드 · 오른쪽 화면 탭</span>
+          <span class="kh p1"><b>P1</b> <kbd>A</kbd>왼손 <kbd>S</kbd>오른손 <kbd>D</kbd>가드 · 왼쪽 화면 탭</span>
+          <span class="kh p2"><b>P2</b> <kbd>J</kbd>왼손 <kbd>K</kbd>오른손 <kbd>L</kbd>가드 · 오른쪽 화면 탭</span>
         </div>
         <div class="actions start-actions">
           <button id="btn-start" class="btn primary" type="button">🥊 경기 시작</button>
@@ -965,22 +965,27 @@
   var MUTE_KEY = 'motion_boxing2p_muted_v1';
   var LAUNCHER_URL = 'https://motion-room.github.io/';
 
-  /* Punch-target style binary pixel-diff motion detection:
-     pixThresh = per-pixel luma-diff threshold, ratios = moved pixels / zone pixels */
+  /* Punch-target style binary pixel-diff motion detection.
+     Each player ROI is split into a LEFT and a RIGHT half, and the upper face/chest
+     band (top 55% of the ROI height) is tracked per half:
+       - only ONE half moving  -> 왼손 / 오른손 펀치 (that hand's glove)
+       - BOTH halves moving    -> 양손 얼굴 가드 (guard, no punch)
+     punchRatio = moved pixels in one half (full height) / that half's pixels.
+     guardRatio = moved pixels in one half's upper band / that half upper-band pixels. */
   var SENS = {
-    low:    { label: '낮음', pixThresh: 32, jabRatio: 0.030, hookRatio: 0.063, guardRatio: 0.012 },
-    normal: { label: '보통', pixThresh: 24, jabRatio: 0.019, hookRatio: 0.040, guardRatio: 0.008 },
-    high:   { label: '높음', pixThresh: 17, jabRatio: 0.012, hookRatio: 0.025, guardRatio: 0.005 }
+    low:    { label: '낮음', pixThresh: 32, punchRatio: 0.030, guardRatio: 0.022 },
+    normal: { label: '보통', pixThresh: 24, punchRatio: 0.020, guardRatio: 0.015 },
+    high:   { label: '높음', pixThresh: 17, punchRatio: 0.013, guardRatio: 0.010 }
   };
   var SENS_ORDER = ['low', 'normal', 'high'];
 
   /* Sofa 2.4m dual-hand focus ROI (~38% of the old full-width zone: 55x65 of 160x120).
-     The same hand motion fills ~2.6x more of the compact ROI, so the ratio thresholds
-     are re-tuned for a seated pair on a sofa 240cm from the TV camera. */
+     The same hand motion fills ~2.6x more of the compact ROI, so the half-band
+     thresholds are re-tuned for a seated pair on a sofa 240cm from the TV camera. */
   var SENS_SOFA = {
-    low:    { jabRatio: 0.058, hookRatio: 0.112, guardRatio: 0.024 },
-    normal: { jabRatio: 0.036, hookRatio: 0.072, guardRatio: 0.016 },
-    high:   { jabRatio: 0.022, hookRatio: 0.045, guardRatio: 0.010 }
+    low:    { punchRatio: 0.060, guardRatio: 0.040 },
+    normal: { punchRatio: 0.036, guardRatio: 0.028 },
+    high:   { punchRatio: 0.022, guardRatio: 0.018 }
   };
 
   /* Camera zones in the 160x120 oriented analysis frame (rotate-then-mirror applied).
@@ -1008,14 +1013,16 @@
   var CAM_ROTS = [0, 90, 180, 270];
 
   var MAX_HP = 100;
-  var JAB_DMG = 5, HOOK_DMG = 12;
-  var JAB_CD = 0.28, HOOK_CD = 0.50;       // seconds (short punch cooldown)
-  var JAB_STUN = 0.16, HOOK_STUN = 0.34;   // seconds
+  var PUNCH_DMG = 8;                       // same power for 왼손 / 오른손 펀치
+  var PUNCH_CD = 0.34;                     // seconds (short punch cooldown)
+  var PUNCH_STUN = 0.20;                   // seconds
+  var PUNCH_DUR = 0.26;                    // seconds (glove thrust animation)
   var GUARD_MULT = 0.25;
   var COMBO_WINDOW = 2400;                 // ms
   var REARM_COOLDOWN_MS = 500;             // short safety cooldown after rotate/mirror/reset only
-  var GUARD_HOLD_MS = 420;                 // how long a detected guard stays on
-  var GUARD_ACC_S = 0.18;                  // sustained lower-area motion needed to start a BLOCK
+  var GUARD_HOLD_MS = 520;                 // release grace: guard stays UP ~0.5s after both hands stop
+  var GUARD_ACC_S = 0.18;                  // sustained dual-side upper motion needed (soft guard path)
+  var UPPER_BAND = 0.55;                   // top 55% of the ROI = face/chest band
 
   var PAL = {
     p1: '#2ff0ff', p1d: '#1a7dff', p2: '#ff8a3d', p2d: '#ff3d3d',
@@ -1114,10 +1121,10 @@
       i: i,
       hp: MAX_HP, maxHp: MAX_HP, ghostHp: MAX_HP,
       combo: 0, maxCombo: 0, comboExpireAt: 0,
-      hits: 0, attacks: 0, guardBlocks: 0, guarded: 0, jabHits: 0, hookHits: 0,
+      hits: 0, attacks: 0, guardBlocks: 0, guarded: 0, leftHits: 0, rightHits: 0,
       hitstunUntil: 0, attackCdUntil: 0, guardUntil: 0,
       hitStart: -1e9, hitType: '', hitDur: 0.24,
-      punchStart: -1e9, punchType: 'jab', punchDur: 0.22,
+      punchStart: -1e9, punchType: 'left', punchDur: 0.26,
       ko: false, koStart: 0,
       guardKey: false, pointerHold: null, lastTapAt: -1e9,
       bobPhase: i * 1.7,
@@ -1129,12 +1136,14 @@
     return {
       i: i, x0: 0, x1: MW, y0: 0, y1: MH, roiW: MW, roiH: MH, roiPixels: MW * MH,
       topEnd: 0, midEnd: 0, lowStart: 0, topPixels: 1, midPixels: 1, lowPixels: 1,
+      midX: MW / 2, upperEnd: MH, luPixels: 1, ruPixels: 1, lPixels: 1, rPixels: 1,
       roiPct: { x0: 0, x1: 100, y0: 0, y1: 100 },
-      moved: 0, rAll: 0, rTop: 0, rMid: 0, rLow: 0, zeroRun: 0, lastMoveAt: 0,
-      e: 0, eS: 0, needJ: SENS[sensKey].jabRatio, needH: SENS[sensKey].hookRatio, needG: SENS[sensKey].guardRatio,
+      moved: 0, movedLU: 0, movedRU: 0, rAll: 0, rTop: 0, rMid: 0, rLow: 0,
+      rLU: 0, rRU: 0, rL: 0, rR: 0, sideMax: 0, zeroRun: 0, lastMoveAt: 0, lastDualAt: 0,
+      e: 0, eS: 0, needP: SENS[sensKey].punchRatio, needG: SENS[sensKey].guardRatio,
       cx: MW / 2, cy: MH / 2, cxS: MW / 2, cyS: MH / 2,
       cooldownUntil: 0, resetAt: 0,
-      guardAcc: 0, guardUntil: 0, rippleCd: 0,
+      guardAcc: 0, guardUntil: 0, guardOn: false, rippleCd: 0,
       lastAttackAt: -1e9, lastAttackType: '',
       status: 'wait', statusText: '준비 중…',
       lastTrigger: null
@@ -1148,7 +1157,7 @@
   function zoneThresholds() {
     var base = SENS[sensKey] || SENS.normal;
     var t = (distKey === 'sofa' && SENS_SOFA[sensKey]) ? SENS_SOFA[sensKey] : base;
-    return { jab: t.jabRatio, hook: t.hookRatio, guard: t.guardRatio, pixThresh: base.pixThresh };
+    return { punch: t.punchRatio, guard: t.guardRatio, pixThresh: base.pixThresh };
   }
 
   function roiRect(i) {
@@ -1168,7 +1177,7 @@
       z.y0 = Math.round(r.y0 * MH); z.y1 = Math.round(r.y1 * MH);
       z.roiW = Math.max(1, z.x1 - z.x0); z.roiH = Math.max(1, z.y1 - z.y0);
       z.roiPixels = z.roiW * z.roiH;
-      // vertical bands inside the ROI: top -> jab, mid/low -> hook / guard
+      // legacy vertical bands (top/mid/low) kept for telemetry
       z.topEnd = z.y0 + Math.max(1, Math.round(z.roiH * 0.48));
       z.midEnd = z.y0 + Math.max(2, Math.round(z.roiH * 0.80));
       z.lowStart = z.y0 + Math.max(1, Math.round(z.roiH * 0.42));
@@ -1176,9 +1185,17 @@
       z.topPixels = z.roiW * Math.max(1, z.topEnd - z.y0);
       z.midPixels = z.roiW * Math.max(1, z.midEnd - z.topEnd);
       z.lowPixels = z.roiW * Math.max(1, z.y1 - z.lowStart);
+      // LEFT / RIGHT half split + upper face/chest band (top 55% of the ROI height)
+      z.midX = z.x0 + Math.max(1, Math.floor(z.roiW / 2));
+      z.upperEnd = z.y0 + Math.max(1, Math.round(z.roiH * UPPER_BAND));
+      var luH = Math.max(1, z.upperEnd - z.y0);
+      z.luPixels = Math.max(1, (z.midX - z.x0) * luH);
+      z.ruPixels = Math.max(1, (z.x1 - z.midX) * luH);
+      z.lPixels = Math.max(1, (z.midX - z.x0) * z.roiH);
+      z.rPixels = Math.max(1, (z.x1 - z.midX) * z.roiH);
       z.roiPct = { x0: r.x0 * 100, x1: r.x1 * 100, y0: r.y0 * 100, y1: r.y1 * 100 };
       var th = zoneThresholds();
-      z.needJ = th.jab; z.needH = th.hook; z.needG = th.guard;
+      z.needP = th.punch; z.needG = th.guard;
       z.cx = z.x0 + z.roiW / 2; z.cy = z.y0 + z.roiH / 2;
       z.cxS = z.cx; z.cyS = z.cy;
     }
@@ -1299,6 +1316,7 @@
       }
     },
     guard: function () { tone(110, 0, 0.12, 'triangle', 0.26, 70); noise(0, 0.07, 'lowpass', 500, 0.7, 0.15); },
+    guardUp: function () { tone(460, 0, 0.11, 'triangle', 0.16, 720); tone(920, 0.03, 0.09, 'sine', 0.06, null); },
     ko: function () {
       tone(70, 0, 1.1, 'sine', 0.55, 28);
       noise(0.05, 1.3, 'bandpass', 950, 0.6, 0.13);
@@ -1673,13 +1691,14 @@
     var cfg = zoneThresholds();
     for (var i = 0; i < 2; i++) {
       var z = zones[i];
-      z.moved = 0; z.rAll = 0; z.rTop = 0; z.rMid = 0; z.rLow = 0; z.zeroRun = 0; z.lastMoveAt = 0;
+      z.moved = 0; z.movedLU = 0; z.movedRU = 0; z.rAll = 0; z.rTop = 0; z.rMid = 0; z.rLow = 0;
+      z.rLU = 0; z.rRU = 0; z.rL = 0; z.rR = 0; z.sideMax = 0; z.zeroRun = 0; z.lastMoveAt = 0; z.lastDualAt = 0;
       z.e = 0; z.eS = 0;
-      z.needJ = cfg.jab; z.needH = cfg.hook; z.needG = cfg.guard;
+      z.needP = cfg.punch; z.needG = cfg.guard;
       z.cx = z.x0 + z.roiW / 2; z.cy = z.y0 + z.roiH / 2; z.cxS = z.cx; z.cyS = z.cy;
       z.cooldownUntil = now + REARM_COOLDOWN_MS;
       z.resetAt = now;
-      z.guardAcc = 0; z.guardUntil = 0; z.rippleCd = 0;
+      z.guardAcc = 0; z.guardUntil = 0; z.guardOn = false; z.rippleCd = 0;
       z.lastAttackAt = -1e9; z.lastAttackType = '';
       z.lastTrigger = null;
       z.status = 'wait'; z.statusText = '준비 중…';
@@ -1693,8 +1712,8 @@
      Effects
      ========================================================= */
   function addBurst(x, y, color, kind, size) {
-    var dur = kind === 'hook' ? 560 : (kind === 'guard' ? 340 : 340);
-    bursts.push({ x: x, y: y, color: color, kind: kind || 'jab', size: size || 1, t0: performance.now(), dur: dur });
+    var dur = kind === 'heavy' ? 560 : (kind === 'guard' ? 340 : 340);
+    bursts.push({ x: x, y: y, color: color, kind: kind || 'punch', size: size || 1, t0: performance.now(), dur: dur });
   }
   function addRing(x, y, color, r0, r1, dur, lw) {
     rings.push({ x: x, y: y, color: color, r0: r0 || 10, r1: r1 || 70, t0: performance.now(), dur: (dur || 0.36) * 1000, lw: lw || 4 });
@@ -1735,12 +1754,12 @@
     var now = performance.now();
     var p = players[idx], o = players[1 - idx];
     if (now < p.attackCdUntil || now < p.hitstunUntil) return false;
-    var isHook = type === 'hook';
+    var hand = (type === 'right') ? 'right' : 'left';
     p.attacks++;
-    p.attackCdUntil = now + (isHook ? HOOK_CD : JAB_CD) * 1000;
-    p.punchStart = now; p.punchType = type; p.punchDur = isHook ? 0.34 : 0.22;
+    p.attackCdUntil = now + PUNCH_CD * 1000;
+    p.punchStart = now; p.punchType = hand; p.punchDur = PUNCH_DUR;
     p.guardUntil = 0;
-    sfx.swing(isHook);
+    sfx.swing(false);
 
     // AI flash-guard reaction (only when human attacks the AI)
     if (versus === 'ai' && idx === 0 && now >= ai.guardCdUntil && now >= o.guardUntil && Math.random() < 0.18) {
@@ -1751,11 +1770,11 @@
     var sc = computeScene(); applyPlayerPositions(sc);
     var v = sc.views[idx];              // attacker's own 1P view shows the victim character
     var ix = v.ax;
-    var iy = v.faceY + (isHook ? -4 : 6) * v.cs;
+    var iy = v.faceY + 6 * v.cs;
     var guarding = now < o.guardUntil;
 
     if (guarding) {
-      var blocked = Math.max(1, Math.round((isHook ? HOOK_DMG : JAB_DMG) * GUARD_MULT));
+      var blocked = Math.max(1, Math.round(PUNCH_DMG * GUARD_MULT));
       o.hp = Math.max(0, o.hp - blocked);
       o.hitStart = now; o.hitType = 'guard'; o.hitDur = 0.22;
       o.guardBlocks++;
@@ -1769,35 +1788,28 @@
     } else {
       var comboNow = p.combo + 1;
       var mul = 1 + Math.min(comboNow - 1, 5) * 0.05;
-      var dmg = Math.round((isHook ? HOOK_DMG : JAB_DMG) * mul);
+      var dmg = Math.round(PUNCH_DMG * mul);
       p.combo = comboNow;
       if (comboNow > p.maxCombo) p.maxCombo = comboNow;
       p.comboExpireAt = now + COMBO_WINDOW;
       p.hits++;
-      if (isHook) p.hookHits++; else p.jabHits++;
+      if (hand === 'right') p.rightHits++; else p.leftHits++;
       o.hp = Math.max(0, o.hp - dmg);
       o.combo = 0; o.comboExpireAt = 0;
-      o.hitStart = now; o.hitType = type; o.hitDur = isHook ? 0.42 : 0.24;
-      o.hitstunUntil = now + (isHook ? HOOK_STUN : JAB_STUN) * 1000;
+      o.hitStart = now; o.hitType = hand; o.hitDur = 0.28;
+      o.hitstunUntil = now + PUNCH_STUN * 1000;
 
-      addBurst(ix, iy, isHook ? PAL.gold : teamColor(idx), isHook ? 'hook' : 'jab', isHook ? 1 : 0.9);
-      if (isHook) {
-        addParts(ix, iy, 16, ['#ffd23f', '#ff8a3d', '#ffffff', teamColor(idx)], 380);
-        addRing(ix, iy, '#ffd23f', 10, 110, 0.42, 6);
-        addRing(ix, iy, '#ffffff', 6, 60, 0.26, 3);
-        shake(13, 0.3);
-        flash('255,240,200', 0.20, 0.16);
-      } else {
-        addParts(ix, iy, 6, [teamColor(idx), '#ffffff'], 240);
-        addRing(ix, iy, teamColor(idx), 8, 46, 0.24, 3);
-        shake(4, 0.11);
-      }
-      addFloat(ix, iy - 16, '-' + dmg, isHook ? '#ffd23f' : '#ffffff', isHook ? 32 : 23, 0.8);
+      var col = teamColor(idx);
+      addBurst(ix, iy, col, 'punch', 1);
+      addParts(ix, iy, 8, [col, '#ffffff'], 300);
+      addRing(ix, iy, col, 8, 56, 0.28, 4);
+      shake(6, 0.16);
+      addFloat(ix, iy - 16, '-' + dmg, '#ffffff', 26, 0.8);
       if (comboNow >= 2) {
         addFloat(v.cx, v.y0 + v.h * 0.12 + (comboNow % 3) * 10 * sc.S, 'x' + comboNow + ' COMBO!', '#ffd23f', 18 + Math.min(comboNow, 6) * 2.2, 0.9);
         pulseCombo(idx);
       }
-      sfx.hit(isHook);
+      sfx.hit(false);
       if (o.hp <= 0) onKO(idx);
     }
     updateHUD(now, true);
@@ -1853,7 +1865,7 @@
     roundoverT = 0; roundPhase = 0;
     for (var i = 0; i < 2; i++) {
       var p = players[i];
-      p.hits = 0; p.attacks = 0; p.guardBlocks = 0; p.guarded = 0; p.jabHits = 0; p.hookHits = 0; p.maxCombo = 0;
+      p.hits = 0; p.attacks = 0; p.guardBlocks = 0; p.guarded = 0; p.leftHits = 0; p.rightHits = 0; p.maxCombo = 0;
     }
     dotsBuiltFor = -1;
   }
@@ -1933,7 +1945,7 @@
     var sc = computeScene(); applyPlayerPositions(sc);
     var wv = sc.views[winnerIdx];
     var kx = wv.ax, ky = wv.faceY;
-    addBurst(kx, ky, PAL.gold, 'hook', 1.5);
+    addBurst(kx, ky, PAL.gold, 'heavy', 1.5);
     addParts(kx, ky, 24, ['#ffd23f', '#ffffff', '#ff8a3d'], 420);
     addRing(kx, ky, '#ffd23f', 16, 170, 0.6, 7);
     syncPanels();
@@ -2193,16 +2205,19 @@
 
     // Every ratio is relative to this player's own focus ROI (and its bands),
     // so empty background around a seated pair at 2.4m no longer dilutes the motion.
-    var guardCut = th.guard * 0.45;
+    var sideCut = th.punch * 0.40;
     for (var zi = 0; zi < 2; zi++) {
       var z = zones[zi];
       var x0 = z.x0, x1 = z.x1, y0 = z.y0, y1 = z.y1;
+      var midX = z.midX, upperEnd = z.upperEnd;
       var moved = 0, movedTop = 0, movedMid = 0, movedLow = 0, sx = 0, sy = 0;
+      var movedLU = 0, movedRU = 0, movedL = 0, movedR = 0;
       for (var y = y0; y < y1; y++) {
         var row = y * MW;
         var isTop = y < z.topEnd;
         var isMid = y >= z.topEnd && y < z.midEnd;
         var isLow = y >= z.lowStart;
+        var isUpper = y < upperEnd;
         for (var x = x0; x < x1; x++) {
           if (MASK[row + x]) {
             moved++;
@@ -2210,18 +2225,31 @@
             if (isTop) movedTop++;
             if (isMid) movedMid++;
             if (isLow) movedLow++;
+            if (x < midX) {
+              movedL++;
+              if (isUpper) movedLU++;
+            } else {
+              movedR++;
+              if (isUpper) movedRU++;
+            }
           }
         }
       }
       z.moved = moved;
+      z.movedLU = movedLU; z.movedRU = movedRU;
       z.zeroRun = moved === 0 ? z.zeroRun + 1 : 0;
       if (moved > 0) z.lastMoveAt = now;
       z.rAll = moved / z.roiPixels;
       z.rTop = movedTop / z.topPixels;
       z.rMid = movedMid / z.midPixels;
       z.rLow = movedLow / z.lowPixels;
-      z.e = z.rAll;
-      z.eS = lerp(z.eS, z.rAll, 0.5);
+      z.rLU = movedLU / z.luPixels;
+      z.rRU = movedRU / z.ruPixels;
+      z.rL = movedL / z.lPixels;
+      z.rR = movedR / z.rPixels;
+      z.sideMax = Math.max(z.rL, z.rR);
+      z.e = z.sideMax;
+      z.eS = lerp(z.eS, z.sideMax, 0.5);
       if (moved > 0) {
         z.cx = z.x0 + sx / moved; z.cy = sy / moved;
         z.cxS = lerp(z.cxS, z.cx, 0.3);
@@ -2230,78 +2258,112 @@
 
       // Neon motion ripple at the hand's position in this player's 1P split view
       if (z.rippleCd > 0) z.rippleCd = Math.max(0, z.rippleCd - dt);
-      if (moved >= 6 && z.rAll > guardCut && z.rippleCd <= 0 && now >= z.cooldownUntil &&
+      if (moved >= 6 && z.sideMax > sideCut && z.rippleCd <= 0 && now >= z.cooldownUntil &&
           (state === 'countdown' || state === 'playing' || state === 'roundover')) {
         spawnMotionRipple(zi, z, now);
         z.rippleCd = 0.09;
       }
 
-      zoneLogic(zi, z, dt, now);
     }
+    // Two-pass update so a guard raised by EITHER player is in effect before
+    // the other player's punch is resolved in the same frame.
+    for (var gi = 0; gi < 2; gi++) zoneGuard(zones[gi], dt, now);
+    for (var ai2 = 0; ai2 < 2; ai2++) zoneAttack(zones[ai2], now);
+    for (var si2 = 0; si2 < 2; si2++) zoneStatus(zones[si2], now);
   }
 
-  function zoneLogic(zi, z, dt, now) {
+  function zoneGuard(z, dt, now) {
     var cfg = zoneThresholds();
-    var jabR = cfg.jab, hookR = cfg.hook, guardR = cfg.guard;
-    var p = players[zi];
-    var isHuman = !(versus === 'ai' && zi === 1);
-    z.needJ = jabR; z.needH = hookR; z.needG = guardR;
-
-    if (!isHuman) {
-      z.guardAcc = 0; z.guardUntil = 0;
-      z.status = 'ai'; z.statusText = '🤖 AI 복서';
-      return;
-    }
+    var guardR = cfg.guard;
+    var p = players[z.i];
+    z.needG = guardR;
+    if (versus === 'ai' && z.i === 1) { z.guardAcc = 0; z.guardUntil = 0; z.guardOn = false; return; }
 
     var live = (state === 'countdown' || state === 'playing');
     var cooling = now < z.cooldownUntil;   // short 500ms safety cooldown after rotate/mirror/reset
 
-    // --- guard: sustained, moderate motion in the centre/lower area (below punch ratios).
-    // A 30fps camera sampled at 60fps repeats identical frames (moved === 0): those
-    // carry no new information, so they neither build nor erase the guard accumulator.
-    // If no real motion frame has arrived for 160ms the motion stopped and the guard decays.
-    var guardCand = live && !cooling && z.rAll >= guardR && z.rAll < hookR && z.rTop < jabR;
-    var stale = (now - (z.lastMoveAt || 0)) > 160;
-    if (!live) z.guardAcc = 0;
-    else if (!cooling) {
-      if (z.moved === 0) {
-        if (stale) z.guardAcc = Math.max(0, z.guardAcc - dt * 3);
-      } else if (guardCand) {
-        z.guardAcc += dt;
+    // --- 양손 얼굴 가드: BOTH the left and right upper half of the ROI move together.
+    //   instant path : both halves >= guardR in the same frame -> guard immediately
+    //   soft path    : both halves sustained >= 0.75*guardR for GUARD_ACC_S -> guard
+    //   while guard is on/hold, continued dual-side upper motion keeps it UP.
+    // Repeated identical camera frames (moved === 0) carry no new information:
+    // they neither build the guard accumulator nor erase it before it goes stale.
+    var bothUp = z.rLU >= guardR && z.rRU >= guardR;
+    var bothSoft = z.rLU >= guardR * 0.75 && z.rRU >= guardR * 0.75;
+    var wasGuard = now < z.guardUntil;
+    if (bothUp) z.lastDualAt = now;
+    if (!live) {
+      z.guardAcc = 0;
+    } else if (!cooling) {
+      if (bothUp) {
+        z.guardAcc = GUARD_ACC_S;
+        z.guardUntil = now + GUARD_HOLD_MS;
+      } else if (bothSoft) {
+        z.guardAcc = Math.min(GUARD_ACC_S, z.guardAcc + dt);
+        if (z.guardAcc >= GUARD_ACC_S || wasGuard) z.guardUntil = now + GUARD_HOLD_MS;
+      } else if (z.moved === 0) {
+        if ((now - (z.lastMoveAt || 0)) > 160) z.guardAcc = Math.max(0, z.guardAcc - dt * 3);
       } else {
         z.guardAcc = Math.max(0, z.guardAcc - dt * 2.5);
       }
     }
-    if (z.guardAcc >= GUARD_ACC_S && live) {
-      z.guardUntil = now + GUARD_HOLD_MS;
+    var guarding = live && now < z.guardUntil;
+    if (guarding) {
       if (state === 'playing') p.guardUntil = Math.max(p.guardUntil, z.guardUntil);
-    }
-
-    // --- attacks: instant when the moved-pixel ratio crosses the threshold
-    if (state === 'playing' && !cooling && now >= p.attackCdUntil && now >= p.hitstunUntil) {
-      var wantHook = z.rAll >= hookR || z.rMid >= hookR * 1.25 || z.rLow >= hookR * 1.2;
-      if (wantHook) {
-        if (doAttack(zi, 'hook', 'motion')) {
-          z.lastAttackAt = now; z.lastAttackType = 'hook';
-          z.guardAcc = 0; z.guardUntil = 0;
-          z.lastTrigger = { type: 'hook', rAll: z.rAll, rTop: z.rTop, rMid: z.rMid, rLow: z.rLow, needH: hookR, cx: z.cxS, cy: z.cyS, at: now };
+      if (!z.guardOn) {
+        z.guardOn = true;
+        if (state === 'playing') {
+          sfx.guardUp();
+          var gsc = computeScene(); applyPlayerPositions(gsc);
+          var gv = gsc.views[z.i];
+          addFloat(gv.cx, gv.y0 + gv.h * 0.16, '가드! 🛡️', '#8fe8ff', 22, 0.6);
+          addBurst(gv.cx, gv.faceY, '#6ed8ff', 'guard', 1);
         }
-      } else if (z.rTop >= jabR) {
-        if (doAttack(zi, 'jab', 'motion')) {
-          z.lastAttackAt = now; z.lastAttackType = 'jab';
-          z.guardAcc = 0; z.guardUntil = 0;
-          z.lastTrigger = { type: 'jab', rAll: z.rAll, rTop: z.rTop, rMid: z.rMid, rLow: z.rLow, needJ: jabR, cx: z.cxS, cy: z.cyS, at: now };
+      }
+    } else {
+      z.guardOn = false;
+    }
+  }
+
+  function zoneAttack(z, now) {
+    var cfg = zoneThresholds();
+    var punchR = cfg.punch, guardR = cfg.guard;
+    var p = players[z.i];
+    z.needP = punchR;
+    if (versus === 'ai' && z.i === 1) return;
+
+    var cooling = now < z.cooldownUntil;
+    // --- punches: ONLY ONE half moving significantly, and NOT a two-hand face guard
+    //     (both upper halves moving >= soft guard level = guard in progress, never a punch).
+    //     mirror ON  : oriented LEFT half = the player's real left hand -> left glove
+    //     mirror OFF : the frame is not flipped, so the sides swap.
+    var bothUp = z.rLU >= guardR && z.rRU >= guardR;
+    var bothSoft = z.rLU >= guardR * 0.75 && z.rRU >= guardR * 0.75;
+    var blocking = bothUp || bothSoft;
+    if (state === 'playing' && !cooling && !blocking && now >= p.attackCdUntil && now >= p.hitstunUntil) {
+      var side = z.rL >= punchR ? 'L' : (z.rR >= punchR ? 'R' : '');
+      if (side) {
+        var hand = camMirror ? (side === 'L' ? 'left' : 'right') : (side === 'L' ? 'right' : 'left');
+        if (doAttack(z.i, hand, 'motion')) {
+          z.lastAttackAt = now; z.lastAttackType = hand;
+          z.guardAcc = 0; z.guardUntil = 0; z.guardOn = false;
+          if (state === 'playing') p.guardUntil = 0;
+          z.lastTrigger = { type: hand, side: side, rL: z.rL, rR: z.rR, rLU: z.rLU, rRU: z.rRU, needP: punchR, needG: guardR, cx: z.cxS, cy: z.cyS, at: now };
         }
       }
     }
+  }
 
-    // --- status for the gauge
+  function zoneStatus(z, now) {
+    var cfg = zoneThresholds();
+    var punchR = cfg.punch;
     var st, txt;
     if (mode !== 'camera') { st = 'off'; txt = ''; }
-    else if (cooling) { st = 'wait'; txt = '준비 중…'; }
-    else if (now - z.lastAttackAt < 550) { st = 'attack'; txt = z.lastAttackType === 'hook' ? '훅! 💥' : '잽! 👊'; }
-    else if (now < z.guardUntil) { st = 'guard'; txt = '가드 중 🛡'; }
-    else if (z.rAll > jabR * 0.55) { st = 'swing'; txt = '스윙 감지 중… 🔥'; }
+    else if (versus === 'ai' && z.i === 1) { st = 'ai'; txt = '🤖 AI 복서'; }
+    else if (now < z.cooldownUntil) { st = 'wait'; txt = '준비 중…'; }
+    else if (now - z.lastAttackAt < 550) { st = 'attack'; txt = z.lastAttackType === 'right' ? '오른손 펀치! 👊' : '왼손 펀치! 👊'; }
+    else if (now < z.guardUntil) { st = 'guard'; txt = '가드! 🛡️'; }
+    else if (z.sideMax > punchR * 0.55) { st = 'swing'; txt = '모션 감지 중… 🔥'; }
     else { st = 'ready'; txt = '준비됨 ✅'; }
     z.status = st; z.statusText = txt;
   }
@@ -2314,8 +2376,8 @@
     if (state !== 'playing') return;
     if (now >= ai.nextAt && now >= p.attackCdUntil && now >= p.hitstunUntil) {
       var r = Math.random();
-      if (r < 0.5) { doAttack(1, 'jab', 'ai'); }
-      else if (r < 0.78) { doAttack(1, 'hook', 'ai'); }
+      if (r < 0.5) { doAttack(1, 'left', 'ai'); }
+      else if (r < 0.78) { doAttack(1, 'right', 'ai'); }
       else {
         p.guardUntil = now + 620 + Math.random() * 420;
         var aiSc = computeScene();
@@ -2440,10 +2502,10 @@
   function updateGauges() {
     for (var i = 0; i < 2; i++) {
       var z = zones[i];
-      var maxE = Math.max(0.001, z.needH * 1.25);
+      var maxE = Math.max(0.001, z.needP * 1.5);
       gFillEls[i].style.width = clamp((z.eS / maxE) * 100, 0, 100).toFixed(1) + '%';
-      gJabEls[i].style.left = clamp((z.needJ / maxE) * 100, 0, 100).toFixed(1) + '%';
-      gHookEls[i].style.left = clamp((z.needH / maxE) * 100, 0, 100).toFixed(1) + '%';
+      gJabEls[i].style.left = clamp((z.needP / maxE) * 100, 0, 100).toFixed(1) + '%';   // 한 손 펀치 문턴
+      gHookEls[i].style.left = clamp((z.needG / maxE) * 100, 0, 100).toFixed(1) + '%';  // 양손 가드 문턴
       var cls = z.status;
       if (cls !== gLastCls[i]) { gFillEls[i].className = 'g-fill ' + cls; gLastCls[i] = cls; }
       if (z.statusText !== gLastTxt[i]) {
@@ -2743,8 +2805,8 @@
     // (rotate-then-mirror already applied to the frame), mapped 0..160 x 0..120 onto the viewport.
     var x = (z.cxS / MW) * W;
     var y = (z.cyS / MH) * H;
-    var hookR = Math.max(0.001, zoneThresholds().hook);
-    var strength = clamp(z.rAll / hookR, 0, 1.6);
+    var punchR = Math.max(0.001, zoneThresholds().punch);
+    var strength = clamp(z.sideMax / punchR, 0, 1.6);
     var baseR = Math.max(18, Math.min(v.w, v.h) * 0.075);
     motionRipples.push({
       zi: zi, x: x, y: y,
@@ -2786,13 +2848,15 @@
     var pt = (now - p.punchStart) / 1000 / p.punchDur;
     var ext = 0;
     if (pt >= 0 && pt <= 1) ext = pt < 0.30 ? easeOutCubic(pt / 0.30) : 1 - Math.pow((pt - 0.30) / 0.70, 1.6);
-    var isHook = p.punchType === 'hook';
+    var hand = p.punchType === 'right' ? 'right' : 'left';
+    var isRight = hand === 'right';
+    var isHook = isRight;   // legacy flag (right-hand punch) kept for debug/telemetry
     var ht = (now - p.hitStart) / 1000 / p.hitDur;
     var hitK = (ht >= 0 && ht < 1) ? Math.sin(Math.min(1, ht) * Math.PI) : 0;
-    var hitHeavy = p.hitType === 'hook';
+    var hitHeavy = p.hitType === 'right';
     var koT = p.ko ? clamp((now - p.koStart) / 750, 0, 1) : 0;
     var guarding = !p.ko && now < p.guardUntil && ext < 0.12;
-    return { pt: pt, ext: ext, isHook: isHook, hitK: hitK, hitHeavy: hitHeavy, koT: koT, guarding: guarding };
+    return { pt: pt, ext: ext, hand: hand, isRight: isRight, isHook: isHook, hitK: hitK, hitHeavy: hitHeavy, koT: koT, guarding: guarding };
   }
 
   /* ---------- opponent character (drawn in the viewer's half) ---------- */
@@ -3264,12 +3328,12 @@
     var cs = v.cs;
     var isP1 = ci === 0;
     var an = getAnim(p, now);
-    var ext = an.ext, isHook = an.isHook, hitK = an.hitK, hitHeavy = an.hitHeavy, koT = an.koT, guarding = an.guarding;
+    var ext = an.ext, hand = an.hand, isRight = an.isRight, hitK = an.hitK, hitHeavy = an.hitHeavy, koT = an.koT, guarding = an.guarding;
     var pal = isP1 ? GLOVE_P1 : GLOVE_P2;
     var sway = Math.sin(now / 460 + ci * 2.1) * 5;
     var breath = Math.sin(now / 330 + ci * 0.8) * 2;
     var st = {
-      now: now, ext: ext, isHook: isHook, hitK: hitK, hitHeavy: hitHeavy, koT: koT, guarding: guarding, sway: sway,
+      now: now, ext: ext, hand: hand, isRight: isRight, isHook: isRight, hitK: hitK, hitHeavy: hitHeavy, koT: koT, guarding: guarding, sway: sway,
       faceCam: faceCamActive() && faceSrcLive, hpPct: p.maxHp ? p.hp / p.maxHp : 1
     };
 
@@ -3323,23 +3387,12 @@
       // punch coming toward the camera (opponent is attacking the viewer)
       if (ext > 0.01) {
         var e = ext;
-        var gx2, gy2, gr2, rot2;
-        if (isHook) {
-          gx2 = lerp(-78, 46, e) + Math.sin(e * Math.PI) * 30;
-          gy2 = lerp(-198, -164, e) - Math.sin(e * Math.PI) * 12;
-          gr2 = 25 + 28 * e;
-          rot2 = Math.sin(e * Math.PI) * 0.8;
-          c.save();
-          c.globalAlpha = 0.22 * e;
-          c.strokeStyle = pal.main; c.lineWidth = 16; c.lineCap = 'round';
-          c.beginPath(); c.moveTo(-78, -198); c.quadraticCurveTo(-20, -222, gx2, gy2); c.stroke();
-          c.restore();
-        } else {
-          gx2 = lerp(-42, 44, e);
-          gy2 = lerp(-202, -160, e);
-          gr2 = 25 + 26 * e;
-          rot2 = 0.2 * (1 - e);
-        }
+        // the attacker's LEFT hand shows on the viewer's right (+x), and vice versa
+        var sd = (hand === 'left') ? 1 : -1;
+        var gx2 = lerp(sd * 46, sd * 6, e);
+        var gy2 = lerp(-202, -160, e);
+        var gr2 = 25 + 26 * e;
+        var rot2 = sd * 0.22 * (1 - e);
         // radial speed lines
         c.save();
         c.globalAlpha = 0.55 * e;
@@ -3354,7 +3407,7 @@
           c.stroke();
         }
         c.restore();
-        drawCharGlove(c, gx2, gy2, gr2, rot2, 1, pal);
+        drawCharGlove(c, gx2, gy2, gr2, rot2, sd, pal);
       }
     }
     c.restore();
@@ -3451,7 +3504,7 @@
     var c = gctx;
     var p = players[pi];
     var an = getAnim(p, now);
-    var ext = an.ext, isHook = an.isHook, guarding = an.guarding, hitK = an.hitK, koT = an.koT;
+    var ext = an.ext, isRight = an.isRight, guarding = an.guarding, hitK = an.hitK, koT = an.koT;
     var pal = pi === 0 ? GLOVE_P1 : GLOVE_P2;
     var r = v.gr;
     var idle = Math.sin(now / 300 + pi * 1.4);
@@ -3467,23 +3520,23 @@
       R = { x: gx2, y: gy + Math.sin(now / 130) * 2, rot: 0.10, s: 1.08, base: false };
       L.x += Math.sin(now / 240) * 1.5; R.x -= Math.sin(now / 240) * 1.5;
     } else if (ext > 0.001) {
-      var tx = v.ax + (isHook ? 10 * v.cs : 0);
-      var ty = v.faceY + (isHook ? 2 * v.cs : 4 * v.cs);
-      if (!isHook) {
-        var e = ext;
+      var tx = v.ax;
+      var ty = v.faceY + 4 * v.cs;
+      var e = ext;
+      if (!isRight) {
+        // 왼손 펀치: left glove thrusts straight toward the opponent
         L.x = lerp(L0.x, tx, e); L.y = lerp(L0.y, ty, e);
         L.rot = lerp(0.16, 0.02, e);
-        L.s = 1 + 0.40 * e;
+        L.s = 1 + 0.42 * e;
         L.base = false;
         R.y += e * r * 0.12;
       } else {
-        var e2 = ext;
-        R.x = lerp(R0.x, tx, e2) + Math.sin(e2 * Math.PI) * (v.w * 0.10);
-        R.y = lerp(R0.y, ty, e2) - Math.sin(e2 * Math.PI) * (r * 0.95);
-        R.rot = lerp(-0.16, -0.6, e2) + Math.sin(e2 * Math.PI) * 0.8;
-        R.s = 1 + 0.50 * e2;
+        // 오른손 펀치: right glove thrusts straight toward the opponent
+        R.x = lerp(R0.x, tx, e); R.y = lerp(R0.y, ty, e);
+        R.rot = lerp(-0.16, -0.02, e);
+        R.s = 1 + 0.42 * e;
         R.base = false;
-        L.y += e2 * r * 0.12;
+        L.y += e * r * 0.12;
       }
     }
     if (hitK > 0) {
@@ -3498,20 +3551,20 @@
 
     // punch speed trails
     if (ext > 0.08 && !p.ko) {
-      var g = isHook ? R : L;
-      var g0 = isHook ? R0 : L0;
+      var g = isRight ? R : L;
+      var g0 = isRight ? R0 : L0;
       for (var t = 1; t <= 3; t++) {
         var f = 1 - t * 0.22 * ext;
         var px = lerp(g0.x, g.x, f), py = lerp(g0.y, g.y, f);
         c.save();
         c.globalAlpha = 0.16 * ext / t;
-        drawBigGlove(c, px, py, r * g.s * (0.92 - t * 0.04), g.rot, isHook ? -1 : 1, pal, { noArm: true });
+        drawBigGlove(c, px, py, r * g.s * (0.92 - t * 0.04), g.rot, isRight ? -1 : 1, pal, { noArm: true });
         c.restore();
       }
     }
 
     // draw order: non-punching glove first
-    var order = (ext > 0 && !isHook) ? ['R', 'L'] : ['L', 'R'];
+    var order = (ext > 0 && !isRight) ? ['R', 'L'] : ['L', 'R'];
     for (var k = 0; k < order.length; k++) {
       var key = order[k];
       var G = key === 'L' ? L : R;
@@ -3525,7 +3578,7 @@
 
     // impact flash when the punch extends
     if (ext > 0.55) {
-      var g2 = isHook ? R : L;
+      var g2 = isRight ? R : L;
       var a = (ext - 0.55) / 0.45;
       c.save();
       c.globalCompositeOperation = 'lighter';
@@ -3709,7 +3762,7 @@
       clipHalf(b.x);
       c.translate(b.x, b.y);
       c.globalCompositeOperation = 'lighter';
-      if (b.kind === 'hook') {
+      if (b.kind === 'heavy') {
         var R = (34 + 46 * ez) * b.size * S;
         c.globalAlpha = (1 - kb) * 0.95;
         c.fillStyle = '#ffffff';
@@ -4057,8 +4110,8 @@
         if (versus === 'ai' && idx === 1) return;
         e.preventDefault();
         ensureAudio();
-        if (act === 'jab') doAttack(idx, 'jab', 'pad');
-        else if (act === 'hook') doAttack(idx, 'hook', 'pad');
+        if (act === 'left') doAttack(idx, 'left', 'pad');
+        else if (act === 'right') doAttack(idx, 'right', 'pad');
         else if (act === 'guard') {
           players[idx].guardKey = true;
           players[idx].guardUntil = Math.max(players[idx].guardUntil, performance.now() + 200);
@@ -4085,10 +4138,10 @@
     var now = performance.now();
     var p = players[idx];
     var dbl = now - p.lastTapAt < 300;
-    // double tap = hook: let the hook follow the quick lead jab immediately
-    if (dbl && p.punchType === 'jab' && now < p.attackCdUntil && now - p.punchStart < 300) p.attackCdUntil = 0;
-    if (dbl) doAttack(idx, 'hook', 'tap');
-    else doAttack(idx, 'jab', 'tap');
+    // double tap = 오른손 펀치: let the right hand follow the quick left punch immediately
+    if (dbl && p.punchType === 'left' && now < p.attackCdUntil && now - p.punchStart < 300) p.attackCdUntil = 0;
+    if (dbl) doAttack(idx, 'right', 'tap');
+    else doAttack(idx, 'left', 'tap');
     p.lastTapAt = now;
     p.pointerHold = { id: e.pointerId, downAt: now };
   }, { passive: false });
@@ -4190,8 +4243,8 @@
     if (k === 'f') { toggleFullscreen(); return; }
     if (mode !== 'touch' || state !== 'playing') return;
     if (e.repeat) return;
-    if (k === 'a') { ensureAudio(); doAttack(0, 'jab', 'key'); e.preventDefault(); }
-    else if (k === 's') { ensureAudio(); doAttack(0, 'hook', 'key'); e.preventDefault(); }
+    if (k === 'a') { ensureAudio(); doAttack(0, 'left', 'key'); e.preventDefault(); }
+    else if (k === 's') { ensureAudio(); doAttack(0, 'right', 'key'); e.preventDefault(); }
     else if (k === 'd') {
       ensureAudio();
       players[0].guardKey = true;
@@ -4199,8 +4252,8 @@
       e.preventDefault();
     } else if (k === 'j' || k === 'k' || k === 'l') {
       if (versus === 'ai') return;
-      if (k === 'j') { ensureAudio(); doAttack(1, 'jab', 'key'); }
-      else if (k === 'k') { ensureAudio(); doAttack(1, 'hook', 'key'); }
+      if (k === 'j') { ensureAudio(); doAttack(1, 'left', 'key'); }
+      else if (k === 'k') { ensureAudio(); doAttack(1, 'right', 'key'); }
       else { ensureAudio(); players[1].guardKey = true; players[1].guardUntil = Math.max(players[1].guardUntil, performance.now() + 200); }
       e.preventDefault();
     }
@@ -4245,7 +4298,7 @@
             return {
               hp: p.hp, maxHp: p.maxHp, ghostHp: p.ghostHp, combo: p.combo, maxCombo: p.maxCombo,
               hits: p.hits, attacks: p.attacks, guardBlocks: p.guardBlocks, guarded: p.guarded,
-              jabHits: p.jabHits, hookHits: p.hookHits,
+              leftHits: p.leftHits, rightHits: p.rightHits, jabHits: p.leftHits, hookHits: p.rightHits,
               guarding: now < p.guardUntil, guardUntil: p.guardUntil,
               hitstun: now < p.hitstunUntil, attackCdMs: Math.max(0, p.attackCdUntil - now),
               ko: p.ko, punchType: p.punchType, x: p.x
@@ -4254,13 +4307,15 @@
           zones: zones.map(function (z) {
             return {
               e: z.e, eS: z.eS, rAll: z.rAll, rTop: z.rTop, rMid: z.rMid, rLow: z.rLow, moved: z.moved,
-              needJ: z.needJ, needH: z.needH, needG: z.needG,
+              rLU: z.rLU, rRU: z.rRU, rL: z.rL, rR: z.rR, sideMax: z.sideMax, movedLU: z.movedLU, movedRU: z.movedRU,
+              needP: z.needP, needG: z.needG, needJ: z.needP, needH: z.needP,
               roi: { x0: z.roiPct.x0, x1: z.roiPct.x1, y0: z.roiPct.y0, y1: z.roiPct.y1 },
               roiPx: { x0: z.x0, x1: z.x1, y0: z.y0, y1: z.y1, w: z.roiW, h: z.roiH, area: z.roiPixels },
               bands: { topEnd: z.topEnd, midEnd: z.midEnd, lowStart: z.lowStart, topArea: z.topPixels, midArea: z.midPixels, lowArea: z.lowPixels },
+              sides: { midX: z.midX, upperEnd: z.upperEnd, luArea: z.luPixels, ruArea: z.ruPixels, lArea: z.lPixels, rArea: z.rPixels, midPct: (z.midX / MW) * 100, upperEndPct: (z.upperEnd / MH) * 100 },
               cx: z.cxS, cy: z.cyS, cooling: now < z.cooldownUntil,
               cooldownMs: Math.max(0, z.cooldownUntil - now),
-              guardAcc: z.guardAcc, guard: now < z.guardUntil,
+              guardAcc: z.guardAcc, guard: now < z.guardUntil, guardOn: z.guardOn, lastDualAt: z.lastDualAt,
               lastAttackAt: z.lastAttackAt, lastAttackType: z.lastAttackType,
               status: z.status, statusText: z.statusText, lastTrigger: z.lastTrigger,
               rippleCd: z.rippleCd
@@ -4269,7 +4324,7 @@
           ripples: motionRipples.length,
           fx: players.map(function (p) {
             var a = getAnim(p, now);
-            return { ext: a.ext, isHook: a.isHook, guarding: a.guarding, hitK: a.hitK, koT: a.koT, blockBadge: a.guarding };
+            return { ext: a.ext, hand: a.hand, isRight: a.isRight, isHook: a.isHook, guarding: a.guarding, hitK: a.hitK, koT: a.koT, blockBadge: a.guarding };
           }),
           layout: { top: layout.top, bottom: layout.bottom },
           views: computeScene().views.map(function (v) {
@@ -4280,16 +4335,21 @@
       setHp: function (i, hp) { players[i].hp = clamp(Number(hp), 0, MAX_HP); updateHUD(performance.now(), true); return players[i].hp; },
       setTimeLeft: function (s) { timeLeft = Math.max(0.05, Number(s)); return timeLeft; },
       setGuard: function (i, ms) { players[i].guardUntil = performance.now() + Number(ms || 0); return players[i].guardUntil; },
-      strike: function (i, type) { return doAttack(Number(i), type === 'hook' ? 'hook' : 'jab', 'debug'); },
+      strike: function (i, type) { return doAttack(Number(i), type === 'right' ? 'right' : 'left', 'debug'); },
       skipCountdown: function () { if (state === 'countdown') beginPlaying(); },
-      feedZone: function (i, rAll, rTop, rLow) {
+      feedZone: function (i, rLU, rRU) {
         var z = zones[Number(i)];
-        z.rAll = Number(rAll) || 0; z.rTop = Number(rTop) || 0; z.rLow = Number(rLow) || 0;
-        z.moved = 999; z.zeroRun = 0; z.lastMoveAt = performance.now();
-        z.e = z.rAll; z.eS = lerp(z.eS, z.rAll, 0.5);
-        zoneLogic(Number(i), z, 0.016, performance.now());
+        z.rLU = Number(rLU) || 0; z.rRU = Number(rRU) || 0;
+        z.rL = z.rLU; z.rR = z.rRU;
+        z.sideMax = Math.max(z.rLU, z.rRU);
+        z.rAll = (z.rLU + z.rRU) * 0.25; z.rTop = z.rAll; z.rLow = z.rAll;
+        z.moved = (z.rLU > 0 || z.rRU > 0) ? 999 : 0; z.zeroRun = 0; z.lastMoveAt = performance.now();
+        z.e = z.sideMax; z.eS = lerp(z.eS, z.sideMax, 0.5);
+        zoneGuard(z, 0.016, performance.now());
+        zoneAttack(z, performance.now());
+        zoneStatus(z, performance.now());
         updateGauges();
-        return { status: z.status, guard: performance.now() < z.guardUntil, lastAttackType: z.lastAttackType, rAll: z.rAll, rTop: z.rTop, rLow: z.rLow };
+        return { status: z.status, statusText: z.statusText, guard: performance.now() < z.guardUntil, lastAttackType: z.lastAttackType, rLU: z.rLU, rRU: z.rRU, sideMax: z.sideMax };
       },
       resetDetectors: function () { resetDetectors(performance.now()); },
       forceEnd: function () {
