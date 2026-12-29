@@ -1059,14 +1059,15 @@
   };
 
   /* Camera zones in the 160x120 oriented analysis frame (rotate-then-mirror applied).
-     sofa (default): compact upper-body / dual-hand focus per seated player, 4% centre dead band.
-       P1 x 14%..48%, P2 x 52%..86%, y 26%..80% (height fine-tune shifts y by +-10%).
+     sofa (default): compact upper-body / dual-hand focus per seated player, pushed outward
+       for a wide 24% centre dead band. P1 x 4%..38%, P2 x 62%..96%, y 26%..80%
+       (height fine-tune shifts y by +-10%).
      near: previous full left/right split — P1 x 0..48%, P2 x 52..100%, y 0..100%. */
   var ROI_MODES = {
     sofa: {
       label: '소파 2.4m',
-      p1: { x0: 0.14, x1: 0.48, y0: 0.26, y1: 0.80 },
-      p2: { x0: 0.52, x1: 0.86, y0: 0.26, y1: 0.80 }
+      p1: { x0: 0.04, x1: 0.38, y0: 0.26, y1: 0.80 },
+      p2: { x0: 0.62, x1: 0.96, y0: 0.26, y1: 0.80 }
     },
     near: {
       label: '가까이',
