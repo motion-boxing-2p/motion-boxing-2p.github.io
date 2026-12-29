@@ -548,78 +548,9 @@
   .st-col p { margin: 3px 0; font-size: 12px; color: #9aa3c7; display: flex; justify-content: space-between; gap: 6px; }
   .st-col p b { color: #fff; font-weight: 900; font-variant-numeric: tabular-nums; }
   .result-panel .actions { margin-top: 14px; }
+  .result-panel .actions.row { flex-wrap: wrap; }
+  .result-panel .actions.row .launcher-btn { flex: 0 0 auto; padding: 0 15px; white-space: nowrap; }
   .result-mode { margin: 10px 0 0; font-size: 11px; font-weight: 700; color: #8f9ac2; }
-
-  /* ---------- Hands-free wave start zone (start screen) ---------- */
-  .start-wave {
-    margin-top: 12px; padding: 11px 13px 12px;
-    border-radius: 16px;
-    background: linear-gradient(160deg, rgba(47, 240, 255, .09), rgba(255, 122, 47, .07));
-    border: 1.5px dashed rgba(47, 240, 255, .42);
-    transition: border-color .2s, box-shadow .2s, background .2s;
-  }
-  .start-wave.live {
-    border-style: solid; border-color: rgba(93, 255, 168, .62);
-    box-shadow: 0 0 26px rgba(47, 240, 255, .16), inset 0 0 22px rgba(47, 240, 255, .06);
-  }
-  .start-wave.live.hot {
-    border-color: var(--gold);
-    box-shadow: 0 0 30px rgba(255, 210, 63, .34), inset 0 0 24px rgba(255, 210, 63, .10);
-  }
-  .sw-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-  .sw-title { font-size: 13.5px; font-weight: 900; color: #eafcff; letter-spacing: -.01em; white-space: nowrap; }
-  .sw-title small { font-size: 11px; font-weight: 800; color: #8fe8ff; }
-  .sw-status { font-size: 11.5px; font-weight: 800; color: #9fb1d6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .start-wave.live .sw-status { color: #7dffb0; }
-  .start-wave.live.hot .sw-status { color: #ffe68f; }
-  .sw-bar {
-    position: relative; height: 14px; margin-top: 8px; border-radius: 99px;
-    background: rgba(4, 3, 14, .66); border: 1px solid rgba(255, 255, 255, .12); overflow: hidden;
-  }
-  .sw-fill {
-    display: block; height: 100%; width: 0%; border-radius: 99px;
-    background: linear-gradient(90deg, #25e0ff, #5dffa8 58%, #ffd23f);
-    box-shadow: 0 0 14px rgba(47, 240, 255, .5); transition: width .06s linear;
-  }
-  .sw-tick { position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; background: rgba(255, 255, 255, .30); }
-  .sw-cam-btn {
-    margin-top: 8px; width: 100%; min-height: 40px; border-radius: 12px;
-    border: 1px solid rgba(47, 240, 255, .42); background: rgba(47, 240, 255, .10);
-    color: #bff6ff; font-size: 12.5px; font-weight: 900; cursor: pointer; touch-action: manipulation;
-    transition: transform .1s, background .15s;
-  }
-  .sw-cam-btn:hover { background: rgba(47, 240, 255, .18); }
-  .sw-cam-btn:active { transform: scale(.97); }
-  .start-wave.live .sw-cam-btn { display: none; }
-  .sw-hint { margin: 7px 0 0; font-size: 10.5px; line-height: 1.45; color: #9fb1d6; font-weight: 600; }
-  @keyframes autostartPulse {
-    0%, 100% { box-shadow: 0 12px 30px rgba(61, 123, 255, .32), inset 0 0 0 1px rgba(255, 255, 255, .22), 0 0 0 0 rgba(47, 240, 255, .62); }
-    50% { box-shadow: 0 12px 30px rgba(61, 123, 255, .32), inset 0 0 0 1px rgba(255, 255, 255, .22), 0 0 0 12px rgba(47, 240, 255, 0); }
-  }
-  .btn.primary.autostart-hint { animation: autostartPulse 1.3s ease-out infinite; }
-
-  /* ---------- Hands-free result tiles ---------- */
-  .result-motion { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
-  .rm-btn {
-    position: relative; overflow: hidden; padding: 11px 10px 12px; border-radius: 18px; text-align: center;
-    background: rgba(4, 3, 14, .62); border: 2px solid rgba(255, 255, 255, .14);
-    transition: border-color .16s, box-shadow .16s;
-  }
-  .rm-btn.left { border-color: rgba(47, 240, 255, .45); }
-  .rm-btn.right { border-color: rgba(255, 122, 47, .52); }
-  .rm-btn.hot.left { border-color: var(--p1); box-shadow: 0 0 26px rgba(47, 240, 255, .45), inset 0 0 22px rgba(47, 240, 255, .12); }
-  .rm-btn.hot.right { border-color: var(--p2); box-shadow: 0 0 26px rgba(255, 122, 47, .45), inset 0 0 22px rgba(255, 122, 47, .12); }
-  .rm-icon { font-size: 26px; line-height: 1; }
-  .rm-label { margin-top: 4px; font-size: 15px; font-weight: 900; letter-spacing: -.01em; color: #fff; }
-  .rm-sub { margin-top: 2px; font-size: 10px; font-weight: 800; color: #8f9ac2; }
-  .rm-bar {
-    position: relative; height: 9px; margin-top: 8px; border-radius: 99px;
-    background: rgba(255, 255, 255, .10); border: 1px solid rgba(255, 255, 255, .12); overflow: hidden;
-  }
-  .rm-fill { display: block; height: 100%; width: 0%; border-radius: 99px; }
-  .rm-btn.left .rm-fill { background: linear-gradient(90deg, #25e0ff, #5dffa8); }
-  .rm-btn.right .rm-fill { background: linear-gradient(90deg, #ffd23f, #ff8a3d); }
-  .result-motion-hint { margin: 8px 0 0; font-size: 11px; font-weight: 700; color: #9fb1d6; line-height: 1.5; }
 
   /* Round banner */
   .round-banner {
@@ -697,18 +628,6 @@
     .notice { font-size: 10px; padding: 6px 8px; }
     .pause-panel { padding: 14px 18px; }
     .pause-panel h2 { font-size: 22px; }
-    .start-wave { margin-top: 6px; padding: 6px 9px 7px; border-radius: 12px; }
-    .sw-title { font-size: 11px; }
-    .sw-bar { height: 10px; margin-top: 5px; }
-    .sw-cam-btn { min-height: 30px; margin-top: 5px; font-size: 11px; }
-    .sw-hint { display: none; }
-    .result-motion { margin-top: 8px; gap: 6px; }
-    .rm-btn { padding: 6px 6px 8px; border-radius: 13px; }
-    .rm-icon { font-size: 18px; }
-    .rm-label { font-size: 12px; margin-top: 2px; }
-    .rm-sub { display: none; }
-    .rm-bar { margin-top: 5px; height: 7px; }
-    .result-motion-hint { font-size: 9px; margin-top: 4px; }
     #cam-pip { width: 150px; bottom: calc(var(--sat-bottom, 0px) + 8px); border-radius: 13px; border-width: 1.2px; }
   }
 
@@ -745,13 +664,8 @@
     .pad-btn { min-width: 52px; min-height: 50px; font-size: 11px; padding: 3px 6px; }
     .zone-tag { font-size: 10px; padding: 2px 8px; }
     .countdown.round { font-size: clamp(36px, 11vw, 64px); }
-    .start-wave { margin-top: 8px; padding: 8px 10px 9px; }
-    .start-wave:not(.live) { display: none; }
-    .sw-title { font-size: 12px; }
-    .sw-status { font-size: 10.5px; }
-    .sw-bar { height: 12px; margin-top: 6px; }
-    .rm-icon { font-size: 22px; }
-    .rm-label { font-size: 13.5px; }
+    .result-panel .actions.row .btn { flex: 1 1 calc(50% - 4px); font-size: 13px; padding: 0 8px; }
+    .result-panel .actions.row .launcher-btn { flex: 1 1 100%; }
     #cam-pip { width: 148px; bottom: calc(var(--sat-bottom, 0px) + 62px); border-radius: 14px; border-width: 1.2px; }
   }
 
@@ -876,14 +790,6 @@
           <span>⬆ 위쪽 스윙 = 잽 👊</span><span>💥 큰 스윙 = 훅</span><span>🛡 가운데 아래 = 가드</span><span>🛋 소파 2.4m 양손 포커스</span>
         </div>
         <p class="hero-note">화면이 <b>좌우 1인칭 시점</b>으로 나뉘어요. 왼쪽은 P1이 보는 <b>스트리트 챔프</b>, 오른쪽은 P2가 보는 <b>스피디 파이터</b>! 카메라가 없으면 <b>터치·키보드</b>로도 대전!</p>
-        <div id="start-wave" class="start-wave" aria-live="polite" hidden>
-          <div class="sw-head">
-            <span class="sw-title">✋ 양손 흔들어 시작 <small>(1.2초)</small></span>
-            <span class="sw-status" id="sw-status">📷 카메라 꺼짐</span>
-          </div>
-          <div class="sw-bar"><i class="sw-fill" id="sw-fill"></i></div>
-          <button id="btn-cam-preview" class="sw-cam-btn" type="button">📷 카메라 켜기 (양손 흔들어 시작)</button>
-        </div>
       </div>
 
       <div class="start-controls">
@@ -1005,24 +911,10 @@
           <p><span>가드 성공</span><b id="st-guard-p2">0</b></p>
         </div>
       </div>
-      <div id="result-motion" class="result-motion" aria-label="모션으로 다시 하기 / 런처로" hidden>
-        <div class="rm-btn left" id="rm-again">
-          <div class="rm-icon" aria-hidden="true">🔄</div>
-          <div class="rm-label">다시 하기</div>
-          <div class="rm-sub">왼쪽 손 흔들기</div>
-          <div class="rm-bar"><i class="rm-fill" id="rm-fill-again"></i></div>
-        </div>
-        <div class="rm-btn right" id="rm-launcher">
-          <div class="rm-icon" aria-hidden="true">🏠</div>
-          <div class="rm-label">런처로</div>
-          <div class="rm-sub">오른쪽 손 흔들기</div>
-          <div class="rm-bar"><i class="rm-fill" id="rm-fill-launcher"></i></div>
-        </div>
-      </div>
-      <p class="result-motion-hint" id="result-motion-hint" hidden>✋ 손을 흔들어 유지하고, 왼쪽 = 다시 하기 · 오른쪽 = 런처로</p>
       <div class="actions row">
         <button id="btn-rematch" class="btn primary" type="button">🔁 바로 다시 하기</button>
         <button id="btn-settings" class="btn ghost" type="button">⚙️ 설정으로 돌아가기</button>
+        <button id="btn-launcher-result" class="btn ghost launcher-btn" type="button" aria-label="런처로 돌아가기" title="런처로 (MOTION ROOM)">🏠 런처로</button>
       </div>
       <p class="result-mode" id="result-mode">📷 카메라 모션 · 2인 대전 · 3판 2선승</p>
     </div>
@@ -1071,7 +963,7 @@
 
   var SETTINGS_KEY = 'motion_boxing2p_settings_v1';
   var MUTE_KEY = 'motion_boxing2p_muted_v1';
-  var LAUNCHER_URL = 'https://motion-room.github.io/?autostart=1';
+  var LAUNCHER_URL = 'https://motion-room.github.io/';
 
   /* Punch-target style binary pixel-diff motion detection:
      pixThresh = per-pixel luma-diff threshold, ratios = moved pixels / zone pixels */
@@ -1124,11 +1016,6 @@
   var REARM_COOLDOWN_MS = 500;             // short safety cooldown after rotate/mirror/reset only
   var GUARD_HOLD_MS = 420;                 // how long a detected guard stays on
   var GUARD_ACC_S = 0.18;                  // sustained lower-area motion needed to start a BLOCK
-  var HOLD_FILL_MS = 1200;                 // hands-free hold (start wave / result tiles): 1.2s to fill
-  var RESULT_COOLDOWN_MS = 900;            // no result motion selection right after the final punch
-  var HOLD_STALE_MS = 180;                 // 15-30fps camera frames repeat: treat as still moving for this long
-  var WAVE_START_FACTOR = 0.5;             // start wave threshold = jab ratio x this (both ROIs combined)
-  var WAVE_RESULT_FACTOR = 0.75;           // result tile threshold = jab ratio x this (each player ROI)
 
   var PAL = {
     p1: '#2ff0ff', p1d: '#1a7dff', p2: '#ff8a3d', p2d: '#ff3d3d',
@@ -1195,16 +1082,6 @@
   var stream = null;
   var cameraRequesting = false;
   var starting = false;
-  var autostartWanted = false;   // ?autostart=1 — try to open the camera motion preview on load
-  var autostartBlocked = false;  // browser refused the gesture-less camera request -> highlight start button
-
-  /* Hands-free hold motions */
-  var startWave = { progress: 0, pct: 0, ratio: 0, active: false, lastHitAt: -1e9, need: 0, readyAt: 0, uiKey: '' };
-  var resultMotion = {
-    cooldownUntil: 0, fired: false,
-    progress: [0, 0], pct: [0, 0], ratio: [0, 0], active: [false, false], lastHitAt: [-1e9, -1e9],
-    need: 0, uiKey: ''
-  };
 
   var W = 0, H = 0, DPR = 1;
   var lastTs = 0;
@@ -1430,9 +1307,6 @@
     win: function (hasWinner) {
       if (hasWinner) { [523, 659, 784, 1046, 1318].forEach(function (f, i) { tone(f, i * 0.09, 0.36, 'triangle', 0.15, null); }); }
       else { [392, 440, 523].forEach(function (f, i) { tone(f, i * 0.1, 0.3, 'triangle', 0.11, null); }); }
-    },
-    wave: function () {
-      [659, 880, 1318].forEach(function (f, i) { tone(f, i * 0.07, 0.26, 'triangle', 0.16, null); });
     }
   };
 
@@ -2119,11 +1993,7 @@
     }
     $('result-mode').textContent = (mode === 'camera' ? '📷 카메라 모션' : '👆 터치·키보드') + ' · ' + (versus === 'ai' ? '1인 vs AI' : '2인 대전') + ' · ' + (maxRounds === 1 ? '1라운드' : '3판 2선승') + ' · ' + roundSeconds + '초';
     hideRoundBanner(); hideCountdown();
-    // Hands-free result selection needs the camera feed: keep the stream alive on the result
-    // screen in camera mode, and ignore motion for RESULT_COOLDOWN_MS so the last punch
-    // of the match does not pick a tile by accident.
-    if (mode !== 'camera') stopStream();
-    resetResultMotion(performance.now(), RESULT_COOLDOWN_MS);
+    stopStream();
     syncPanels();
     sfx.win(winner !== null);
   }
@@ -2150,16 +2020,12 @@
     stopStream();
     clearEffects();
     hideCountdown(); hideRoundBanner();
-    resetStartWave();
-    resetResultMotion(performance.now(), 0);
     state = 'start';
     syncPanels();
     syncSettingsUI();
   }
   function rematch() {
     hideRoundBanner(); hideCountdown();
-    resetStartWave();
-    resetResultMotion(performance.now(), 0);
     resetMatch();
     startMatch();
   }
@@ -2224,8 +2090,7 @@
     return '<b>이 브라우저에서는 카메라 기능을 지원하지 않아요.</b> 최신 크롬·삼성 인터넷에서 열거나 <b>👆 터치·키보드</b>를 선택해 주세요.';
   }
 
-  // Opens (or reuses) the camera stream. Throws on failure so the caller decides whether to
-  // show the error box or stay silent (?autostart=1).
+  // Opens (or reuses) the camera stream. Throws on failure so the caller can show the error box.
   async function openCamera() {
     if (stream && stream.active) return stream;
     if (!cameraSupported()) {
@@ -2259,58 +2124,10 @@
     }
   }
 
-  function highlightStart() {
-    autostartBlocked = true;
-    $('btn-start').classList.add('autostart-hint');
-  }
-  function clearStartHighlight() {
-    autostartBlocked = false;
-    $('btn-start').classList.remove('autostart-hint');
-  }
-
-  // Hands-free entry: turn on the camera preview on the start screen so the
-  // "양손 흔들어 시작" zone can fill. silent=true is used by ?autostart=1: if the browser
-  // refuses the gesture-less camera request, show no error box and just highlight the start button.
-  async function openCameraPreview(opts) {
-    opts = opts || {};
-    if (state !== 'start' || cameraRequesting || starting) return false;
-    if (mode !== 'camera') { mode = 'camera'; syncSettingsUI(); saveSettings(); }
-    if (stream && stream.active) { syncPanels(); return true; }
-    if (!cameraSupported()) {
-      if (opts.silent) highlightStart(); else showCamError(cameraSupportErrorHTML());
-      syncPanels();
-      return false;
-    }
-    try {
-      await openCamera();
-      hasPrev = false;
-      resetStartWave();
-      startWave.readyAt = performance.now() + 200;
-      clearStartHighlight();
-      hideCamError();
-      syncPanels();
-      return true;
-    } catch (err) {
-      stopStream();
-      if (opts.silent) highlightStart();
-      else showCamError(cameraErrorHTML(err));
-      syncPanels();
-      return false;
-    }
-  }
-
-  async function tryAutostart() {
-    if (!autostartWanted || state !== 'start') return;
-    var ok = await openCameraPreview({ silent: true });
-    if (!ok) highlightStart();
-    syncPanels();
-  }
-
   async function startMatch() {
     if (starting || cameraRequesting) return;
     ensureAudio();
     hideCamError();
-    clearStartHighlight();
     if (mode === 'camera') {
       if (!cameraSupported()) {
         showCamError(cameraSupportErrorHTML());
@@ -2328,137 +2145,22 @@
         }
         starting = false;
       }
-      resetStartWave();
       resetMatch();
       startRound();
     } else {
       stopStream();
-      resetStartWave();
       resetMatch();
       startRound();
     }
   }
 
   /* =========================================================
-     Hands-free hold motions — start wave (1.2s) / result tiles (1.2s)
+     Launcher return
      ========================================================= */
-  function resetStartWave() {
-    startWave.progress = 0; startWave.pct = 0; startWave.ratio = 0; startWave.active = false;
-    startWave.lastHitAt = -1e9; startWave.uiKey = '';
-  }
-  function resetResultMotion(now, cooldownMs) {
-    resultMotion.cooldownUntil = (now === undefined ? performance.now() : now) + (cooldownMs || 0);
-    resultMotion.fired = false;
-    for (var i = 0; i < 2; i++) {
-      resultMotion.progress[i] = 0; resultMotion.pct[i] = 0; resultMotion.ratio[i] = 0;
-      resultMotion.active[i] = false; resultMotion.lastHitAt[i] = -1e9;
-    }
-    resultMotion.uiKey = '';
-  }
   function goLauncher() {
     // Release the camera before leaving so the device camera is not left in use.
     try { stopStream(); } catch (e) {}
     try { window.location.href = LAUNCHER_URL; } catch (e) {}
-  }
-
-  // Start screen: both hands waving inside the combined P1+P2 sofa ROI for 1.2s -> start.
-  function updateStartWave(dt, now) {
-    var s = startWave;
-    var live = mode === 'camera' && state === 'start' && !!stream && videoReady();
-    if (!live) { s.progress = 0; s.pct = 0; s.ratio = 0; s.active = false; return; }
-    if (now < s.readyAt) return;
-    var moved = zones[0].moved + zones[1].moved;
-    var area = Math.max(1, zones[0].roiPixels + zones[1].roiPixels);
-    var ratio = moved / area;
-    var need = zoneThresholds().jab * WAVE_START_FACTOR;
-    s.need = need; s.ratio = ratio;
-    if (ratio >= need) s.lastHitAt = now;
-    s.active = (now - s.lastHitAt) <= HOLD_STALE_MS;
-    if (s.active) s.progress = Math.min(HOLD_FILL_MS, s.progress + dt * 1000);
-    else s.progress = Math.max(0, s.progress - dt * 1000 * 1.4);
-    s.pct = clamp(s.progress / HOLD_FILL_MS, 0, 1);
-    if (s.progress >= HOLD_FILL_MS && !starting && !cameraRequesting) {
-      ensureAudio();
-      sfx.wave();
-      startMatch();
-    }
-  }
-
-  // Result screen: left ROI holds -> rematch, right ROI holds -> launcher.
-  function updateResultMotion(dt, now) {
-    var r = resultMotion;
-    var live = mode === 'camera' && state === 'matchover' && !!stream && videoReady();
-    if (!live || now < r.cooldownUntil || r.fired) {
-      for (var i = 0; i < 2; i++) {
-        r.progress[i] = 0; r.pct[i] = 0; r.ratio[i] = 0; r.active[i] = false; r.lastHitAt[i] = -1e9;
-      }
-      return;
-    }
-    var need = zoneThresholds().jab * WAVE_RESULT_FACTOR;
-    r.need = need;
-    for (var k = 0; k < 2; k++) {
-      var ratio = zones[k].rAll;
-      r.ratio[k] = ratio;
-      if (ratio >= need) r.lastHitAt[k] = now;
-      r.active[k] = (now - r.lastHitAt[k]) <= HOLD_STALE_MS;
-      if (r.active[k]) r.progress[k] = Math.min(HOLD_FILL_MS, r.progress[k] + dt * 1000);
-      else r.progress[k] = Math.max(0, r.progress[k] - dt * 1000 * 1.4);
-      r.pct[k] = clamp(r.progress[k] / HOLD_FILL_MS, 0, 1);
-    }
-    if (r.progress[0] >= HOLD_FILL_MS) {
-      r.fired = true;
-      ensureAudio(); sfx.wave();
-      rematch();
-    } else if (r.progress[1] >= HOLD_FILL_MS) {
-      r.fired = true;
-      ensureAudio(); sfx.wave();
-      goLauncher();
-    }
-  }
-
-  function syncHoldUI(now) {
-    // ---- start wave zone ----
-    var swLive = state === 'start' && mode === 'camera' && !!stream && videoReady();
-    var swPct = swLive ? startWave.pct : 0;
-    var swTxt;
-    if (swLive) {
-      var pctTxt = Math.round(swPct * 100);
-      if (swPct >= 1) swTxt = '🥊 시작!';
-      else if (startWave.active) swTxt = '🙌 양손 흔들어 주세요! ' + pctTxt + '%';
-      else if (swPct > 0.02) swTxt = '✋ 계속 흔들어 주세요… ' + pctTxt + '%';
-      else swTxt = '🙌 양손을 흔들어 주세요!';
-    } else if (state === 'start' && mode === 'camera') {
-      swTxt = cameraRequesting ? '📷 카메라 준비 중…'
-        : (autostartBlocked ? '▶ 시작 버튼을 눌러 카메라를 켜 주세요' : '📷 카메라 꺼짐');
-    } else swTxt = '';
-    var swKey = swTxt + '|' + (swLive ? Math.round(swPct * 1000) : 0) + (startWave.active ? 'a' : 's');
-    if (swKey !== startWave.uiKey) {
-      startWave.uiKey = swKey;
-      $('start-wave').classList.toggle('live', swLive);
-      $('start-wave').classList.toggle('hot', swLive && swPct > 0.02);
-      $('sw-status').textContent = swTxt;
-      $('sw-fill').style.width = (swLive ? swPct * 100 : 0).toFixed(1) + '%';
-    }
-
-    // ---- result motion tiles ----
-    var rmCooling = now < resultMotion.cooldownUntil;
-    var rmKey = (rmCooling ? 'c' : 'r') + '|' + Math.round(resultMotion.pct[0] * 1000) + '|' + Math.round(resultMotion.pct[1] * 1000) + (resultMotion.fired ? 'f' : '');
-    if (rmKey !== resultMotion.uiKey) {
-      resultMotion.uiKey = rmKey;
-      $('result-motion-hint').textContent = rmCooling
-        ? '⏳ 잠시 후 모션 선택이 열려요… (마지막 펀치 오발 방지)'
-        : '✋ 손을 흔들어 1.2초 유지 · 왼쪽 = 다시 하기 · 오른쪽 = 런처로';
-      $('rm-fill-again').style.width = (resultMotion.pct[0] * 100).toFixed(1) + '%';
-      $('rm-fill-launcher').style.width = (resultMotion.pct[1] * 100).toFixed(1) + '%';
-      $('rm-again').classList.toggle('hot', !rmCooling && resultMotion.pct[0] > 0.02);
-      $('rm-launcher').classList.toggle('hot', !rmCooling && resultMotion.pct[1] > 0.02);
-    }
-  }
-
-  function updateHoldFlow(dt, now) {
-    if (state === 'start') updateStartWave(dt, now);
-    else if (state === 'matchover') updateResultMotion(dt, now);
-    syncHoldUI(now);
   }
 
   /* =========================================================
@@ -2648,11 +2350,7 @@
   function update(dt, rdt) {
     if (rdt === undefined) rdt = dt;
     var now = performance.now();
-    if (state === 'start') {
-      // camera preview on the start screen: fill the "양손 흔들어 시작" gauge
-      if (mode === 'camera' && stream) analyzeMotion(dt, now);
-      updateHoldFlow(dt, now);
-    } else if (state === 'countdown') {
+    if (state === 'countdown') {
       updateCountdown();
       if (mode === 'camera') analyzeMotion(dt, now);
       if (state === 'countdown') updateHUD(now);
@@ -2674,10 +2372,6 @@
       updateHUD(now);
     } else if (state === 'paused') {
       // frozen
-    } else if (state === 'matchover') {
-      // camera feed stays on for the hands-free 다시 하기 / 런처로 tiles
-      if (mode === 'camera') analyzeMotion(dt, now);
-      updateHoldFlow(dt, now);
     }
     updateGhost(dt);
   }
@@ -4272,15 +3966,7 @@
     touchPads.hidden = !((state === 'countdown' || state === 'playing') && mode === 'touch');
     $('pause-cam-wrap').hidden = !(mode === 'camera');
 
-    // Hands-free zones: start wave (start screen) and result tiles (result screen)
-    $('start-wave').hidden = !(state === 'start' && mode === 'camera');
-    var rmShow = state === 'matchover' && mode === 'camera';
-    $('result-motion').hidden = !rmShow;
-    $('result-motion-hint').hidden = !rmShow;
-
-    // camera preview also shows behind the start screen (autostart preview / wave start)
-    // and the result screen while the stream is alive
-    app.classList.toggle('camera-on', camOn);
+    app.classList.toggle('camera-on', camOn && state !== 'start' && state !== 'matchover');
     app.classList.toggle('touch-live', state === 'playing' && mode === 'touch');
 
     $('g-name-p2').textContent = versus === 'ai' ? 'P2 · 🤖 AI 복서' : 'P2 모션';
@@ -4312,7 +3998,6 @@
   function setInput(v) {
     if (v !== 'camera' && v !== 'touch') return;
     mode = v; syncSettingsUI(); saveSettings(); sfx.beep(660, 0.05);
-    if (mode === 'touch' && state === 'start' && stream) { stopStream(); resetStartWave(); }
     syncPanels();
   }
   function setRounds(v) {
@@ -4450,7 +4135,7 @@
   }
 
   $('btn-start').addEventListener('click', function () { ensureAudio(); startMatch(); });
-  $('btn-cam-preview').addEventListener('click', function () { ensureAudio(); openCameraPreview({ silent: false }); });
+  $('btn-launcher-result').addEventListener('click', function () { goLauncher(); });
 
   $('btn-dist').addEventListener('click', function () {
     ensureAudio();
@@ -4551,15 +4236,8 @@
           faceDetectorSupported: faceDetectorSupported && !faceDetectorBroken, faceDetectorBroken: faceDetectorBroken,
           faceCrop: faceCropLast.map(function (f) { return f ? { x0: f.x0, x1: f.x1, y0: f.y0, y1: f.y1, source: f.source } : null; }),
           streamActive: !!(stream && stream.active),
-          autostartWanted: autostartWanted, autostartBlocked: autostartBlocked, launcherUrl: LAUNCHER_URL,
+          launcherUrl: LAUNCHER_URL,
           pip: { hidden: pipEl.hidden, w: pipCanvas.width, h: pipCanvas.height, cssW: pipCanvas.getBoundingClientRect().width, cssH: pipCanvas.getBoundingClientRect().height },
-          cameraPreview: state === 'start' && !!stream && videoReady(),
-          startWave: { progress: startWave.progress, pct: startWave.pct, ratio: startWave.ratio, active: startWave.active, need: startWave.need, readyAt: startWave.readyAt },
-          resultMotion: {
-            cooldownMs: Math.max(0, resultMotion.cooldownUntil - now), fired: resultMotion.fired,
-            progress: resultMotion.progress.slice(), pct: resultMotion.pct.slice(), ratio: resultMotion.ratio.slice(),
-            active: resultMotion.active.slice(), need: resultMotion.need
-          },
           bannerVisible: !roundBanner.hidden,
           countdownText: $('countdown').textContent,
           countdownClass: $('countdown').className,
@@ -4635,9 +4313,6 @@
   syncSettingsUI();
   syncMuteUI();
   syncPanels();
-  /* ?autostart=1 — arrived hands-free from the motion-room launcher */
-  try { autostartWanted = new URLSearchParams(location.search).get('autostart') === '1'; } catch (e) { autostartWanted = false; }
-  if (autostartWanted) setTimeout(tryAutostart, 30);
   requestAnimationFrame(loop);
 })();
 </script>
