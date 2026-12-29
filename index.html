@@ -302,6 +302,23 @@
   }
   #cam-adjust .cam-btn.on { background: linear-gradient(135deg, #5ff5ff 0%, #6ea8ff 100%); color: #04101c; }
 
+  /* ---------- Bottom-centre camera PiP (camera motion play) ---------- */
+  #cam-pip {
+    position: absolute; z-index: 14; left: 50%;
+    bottom: calc(var(--sat-bottom, 0px) + 10px);
+    transform: translateX(-50%);
+    width: clamp(140px, 19vw, 260px);
+    aspect-ratio: 4 / 3;
+    border-radius: 18px;
+    overflow: hidden;
+    background: #06050f;
+    border: 1.5px solid rgba(47, 240, 255, .48);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, .58), 0 0 22px rgba(47, 240, 255, .26), inset 0 0 0 1px rgba(255, 255, 255, .08);
+    pointer-events: none;
+  }
+  #cam-pip[hidden] { display: none; }
+  #cam-pip canvas { display: block; width: 100%; height: 100%; }
+
   /* ---------- Zone tags ---------- */
   #zone-tags { position: absolute; z-index: 11; left: 0; right: 0; top: 162px; pointer-events: none; display: flex; justify-content: space-between; padding: 0 12px; }
   .zone-tag {
@@ -688,6 +705,7 @@
     .rm-sub { display: none; }
     .rm-bar { margin-top: 5px; height: 7px; }
     .result-motion-hint { font-size: 9px; margin-top: 4px; }
+    #cam-pip { width: 150px; bottom: calc(var(--sat-bottom, 0px) + 8px); border-radius: 13px; border-width: 1.2px; }
   }
 
   /* ---------- Narrow phones ---------- */
@@ -730,6 +748,7 @@
     .sw-bar { height: 12px; margin-top: 6px; }
     .rm-icon { font-size: 22px; }
     .rm-label { font-size: 13.5px; }
+    #cam-pip { width: 148px; bottom: calc(var(--sat-bottom, 0px) + 62px); border-radius: 14px; border-width: 1.2px; }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -822,6 +841,11 @@
       <button class="pad-btn" type="button" data-p="1" data-act="hook">💥 훅<kbd>K</kbd></button>
       <button class="pad-btn" type="button" data-p="1" data-act="guard">🛡 가드<kbd>L</kbd></button>
     </div>
+  </div>
+
+  <!-- Camera PiP (camera motion play: bottom-centre preview + ROI guides) -->
+  <div id="cam-pip" class="cam-pip" aria-label="카메라 미리보기" hidden>
+    <canvas id="cam-pip-canvas" aria-hidden="true"></canvas>
   </div>
 
   <!-- Round banner -->
@@ -1028,6 +1052,9 @@
   var roundBanner = $('round-banner');
   var gameCanvas = $('game');
   var gctx = gameCanvas.getContext('2d');
+  var pipEl = $('cam-pip');
+  var pipCanvas = $('cam-pip-canvas');
+  var pipCtx = pipCanvas.getContext('2d');
   var motionCanvas = $('motion');
   var mctx = motionCanvas.getContext('2d', { willReadFrequently: true });
 
@@ -3820,6 +3847,60 @@
     }
   }
 
+  /* ---------- bottom-centre camera PiP: live oriented preview + ROI guide frames ---------- */
+  function drawPip(now) {
+    if (pipEl.hidden) return;
+    if (!(mode === 'camera' && stream && videoReady())) return;
+    var cv = pipCanvas, pc = pipCtx;
+    var r = cv.getBoundingClientRect();
+    if (r.width < 4 || r.height < 4) return;
+    var bw = Math.max(1, Math.round(r.width * DPR));
+    var bh = Math.max(1, Math.round(r.height * DPR));
+    if (cv.width !== bw || cv.height !== bh) { cv.width = bw; cv.height = bh; }
+    // real-time camera frame with the same rotate-then-mirror transform as the main view
+    drawCameraFrame(pc, bw, bh);
+    pc.save();
+    // faint bottom shade so the guide frames read on bright feeds
+    var grd = pc.createLinearGradient(0, bh * 0.5, 0, bh);
+    grd.addColorStop(0, 'rgba(4,3,12,0)');
+    grd.addColorStop(1, 'rgba(4,3,12,0.42)');
+    pc.fillStyle = grd; pc.fillRect(0, 0, bw, bh);
+    for (var i = 0; i < 2; i++) {
+      var z = zones[i];
+      if (z.x1 <= z.x0 || z.y1 <= z.y0) continue;
+      var rgb = i === 0 ? '47,240,255' : '255,90,64';
+      var x = (z.x0 / MW) * bw, y = (z.y0 / MH) * bh;
+      var w = ((z.x1 - z.x0) / MW) * bw, h = ((z.y1 - z.y0) / MH) * bh;
+      var active = z.status === 'attack' || z.status === 'guard';
+      var rad = Math.max(4, Math.min(w, h) * 0.10);
+      pc.fillStyle = 'rgba(' + rgb + ',' + (active ? 0.10 : 0.04) + ')';
+      rr(pc, x, y, w, h, rad); pc.fill();
+      pc.strokeStyle = 'rgba(' + rgb + ',' + (active ? 0.95 : 0.74) + ')';
+      pc.lineWidth = Math.max(1.4, bw * 0.009);
+      pc.setLineDash([Math.max(4, bw * 0.032), Math.max(3, bw * 0.022)]);
+      pc.shadowColor = 'rgba(' + rgb + ',0.8)'; pc.shadowBlur = active ? 6 : 3;
+      rr(pc, x, y, w, h, rad); pc.stroke();
+      pc.setLineDash([]);
+      pc.shadowBlur = 0;
+      // small P1 / P2 pill inside the top edge of each ROI box
+      var fs = Math.round(clamp(bw * 0.05, 8, 12));
+      var label = i === 0 ? 'P1' : 'P2';
+      pc.font = '900 ' + fs + 'px ' + FONT;
+      pc.textAlign = 'left'; pc.textBaseline = 'middle';
+      var tw = pc.measureText(label).width;
+      var ph = fs + 5, pw = tw + 8;
+      var lx = i === 0 ? x + fs * 0.5 : x + w - pw - fs * 0.5;
+      var ly = y + fs * 0.45;
+      pc.fillStyle = 'rgba(6,10,24,0.62)';
+      rr(pc, lx, ly, pw, ph, ph / 2); pc.fill();
+      pc.strokeStyle = 'rgba(' + rgb + ',0.6)'; pc.lineWidth = 1;
+      rr(pc, lx, ly, pw, ph, ph / 2); pc.stroke();
+      pc.fillStyle = 'rgba(' + rgb + ',0.98)';
+      pc.fillText(label, lx + 4, ly + ph / 2 + 0.5);
+    }
+    pc.restore();
+  }
+
   function render(now) {
     gctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     gctx.clearRect(0, 0, W, H);
@@ -3871,6 +3952,7 @@
       gctx.fillRect(-40, -40, W + 80, H + 80);
     }
     gctx.restore();
+    drawPip(now);
   }
 
   /* =========================================================
@@ -3947,6 +4029,7 @@
     gaugesEl.hidden = !(inMatch && state !== 'paused' && mode === 'camera');
     zoneTags.hidden = !(camOn && inLive);
     camAdjust.hidden = !(camOn && inLive);
+    pipEl.hidden = !(camOn && inLive);
     touchPads.hidden = !((state === 'countdown' || state === 'playing') && mode === 'touch');
     $('pause-cam-wrap').hidden = !(mode === 'camera');
 
@@ -4224,6 +4307,7 @@
           sensKey: sensKey, distKey: distKey, heightKey: heightKey, muted: muted, camRot: camRot, camMirror: camMirror,
           streamActive: !!(stream && stream.active),
           autostartWanted: autostartWanted, autostartBlocked: autostartBlocked, launcherUrl: LAUNCHER_URL,
+          pip: { hidden: pipEl.hidden, w: pipCanvas.width, h: pipCanvas.height, cssW: pipCanvas.getBoundingClientRect().width, cssH: pipCanvas.getBoundingClientRect().height },
           cameraPreview: state === 'start' && !!stream && videoReady(),
           startWave: { progress: startWave.progress, pct: startWave.pct, ratio: startWave.ratio, active: startWave.active, need: startWave.need, readyAt: startWave.readyAt },
           resultMotion: {
