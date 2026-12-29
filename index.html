@@ -231,6 +231,7 @@
     border: 1px solid rgba(255, 255, 255, .10);
     -webkit-backdrop-filter: blur(10px);
     backdrop-filter: blur(10px);
+    width: max-content;
     max-width: calc(100% - 12px);
     white-space: nowrap;
   }
@@ -252,6 +253,9 @@
   }
   .chip b { color: var(--p1); font-weight: 900; }
   .chip:active { transform: scale(.95); }
+  .chip.on { border-color: rgba(93, 255, 168, .55); background: rgba(12, 44, 36, .72); color: #eafff4; }
+  .chip.on b { color: #7dffb0; }
+  .chip.off b { color: #ff9ab0; }
   .icon-btn {
     width: 32px; height: 32px; flex: 0 0 auto;
     border-radius: 10px;
@@ -798,6 +802,7 @@
     <span id="mode-badge" class="mode-badge">📷 카메라 모션 · 2인 대전</span>
     <button id="btn-dist" class="chip" type="button" aria-label="카메라 거리 전환">🛋 거리 <b id="dist-label">소파 2.4m</b></button>
     <button id="btn-height" class="chip" type="button" aria-label="포커스 높이 전환">↕ 높이 <b id="height-label">가운데</b></button>
+    <button id="btn-facecam" class="chip on" type="button" aria-label="얼굴 캠 합성 전환" aria-pressed="true">🙂 얼굴 캠 <b>ON</b></button>
     <button id="btn-sens" class="chip" type="button" aria-label="모션 감도 바꾸기">🎚 감도 <b id="sens-label">보통</b></button>
     <button id="btn-mute" class="icon-btn" type="button" aria-label="음소거" aria-pressed="false">🔊</button>
     <button id="btn-full" class="icon-btn" type="button" aria-label="전체화면">⛶</button>
@@ -942,6 +947,7 @@
           <div class="cam-adjust-row">
             <button id="btn-rot-start" class="cam-btn" type="button" aria-label="카메라 화면 회전">↻ <b id="rot-label-start">0°</b></button>
             <button id="btn-mirror-start" class="cam-btn on" type="button" aria-label="좌우 반전" aria-pressed="true">🪞 좌우 반전</button>
+            <button id="btn-facecam-start" class="cam-btn on" type="button" aria-label="얼굴 캠 합성 전환" aria-pressed="true">🙂 얼굴 캠 <b>ON</b></button>
           </div>
         </div>
         <div class="keys-hint">
@@ -1174,6 +1180,7 @@
   var muted = false;
   var camRot = 0;                // 0 | 90 | 180 | 270 (clockwise)
   var camMirror = true;          // horizontal mirror in oriented frame
+  var faceCam = true;            // composite the real camera face onto the boxers' heads (default ON)
 
   var roundNo = 1;
   var wins = [0, 0];
@@ -1318,6 +1325,7 @@
           if (o.height === 'up' || o.height === 'mid' || o.height === 'down') heightKey = o.height;
           if (CAM_ROTS.indexOf(Number(o.camRot)) >= 0) camRot = Number(o.camRot);
           if (typeof o.camMirror === 'boolean') camMirror = o.camMirror;
+          if (typeof o.faceCam === 'boolean') faceCam = o.faceCam;
         }
       } catch (e) {}
     }
@@ -1327,7 +1335,7 @@
   function saveSettings() {
     writeStore(SETTINGS_KEY, JSON.stringify({
       versus: versus, input: mode, rounds: maxRounds, time: roundSeconds,
-      sens: sensKey, dist: distKey, height: heightKey, camRot: camRot, camMirror: camMirror
+      sens: sensKey, dist: distKey, height: heightKey, camRot: camRot, camMirror: camMirror, faceCam: faceCam
     }));
   }
   function saveMute() { writeStore(MUTE_KEY, muted ? '1' : '0'); }
@@ -1514,7 +1522,7 @@
     video.style.width = (swap ? H : W) + 'px';
     video.style.height = (swap ? W : H) + 'px';
     video.style.transform = 'translate(-50%, -50%) scaleX(' + (camMirror ? -1 : 1) + ') rotate(' + camRot + 'deg)';
-    if (reset !== false) resetDetectors(performance.now());
+    if (reset !== false) { resetDetectors(performance.now()); resetFaceTracking(); }
     syncCamUI();
   }
 
@@ -1548,6 +1556,31 @@
     saveSettings();
   }
 
+  function syncFaceCamUI() {
+    var b = $('btn-facecam'), s = $('btn-facecam-start');
+    var html = '🙂 얼굴 캠 <b>' + (faceCam ? 'ON' : 'OFF') + '</b>';
+    if (b) {
+      b.classList.toggle('on', faceCam);
+      b.classList.toggle('off', !faceCam);
+      b.setAttribute('aria-pressed', faceCam ? 'true' : 'false');
+      b.setAttribute('aria-label', '얼굴 캠 합성 — ' + (faceCam ? '켜짐' : '꺼짐'));
+      b.innerHTML = html;
+    }
+    if (s) {
+      s.classList.toggle('on', faceCam);
+      s.setAttribute('aria-pressed', faceCam ? 'true' : 'false');
+      s.setAttribute('aria-label', '얼굴 캠 합성 — ' + (faceCam ? '켜짐' : '꺼짐'));
+      s.innerHTML = html;
+    }
+  }
+  function setFaceCam(v) {
+    faceCam = !!v;
+    if (!faceCam) resetFaceTracking();
+    saveSettings();
+    syncFaceCamUI();
+  }
+  function toggleFaceCam() { setFaceCam(!faceCam); }
+
   // Draw the raw video into the analysis canvas using the same
   // rotate-then-mirror order as the CSS preview transform.
   function drawCameraFrame(ctx, cw, ch) {
@@ -1565,6 +1598,197 @@
     } finally {
       ctx.restore();
     }
+  }
+
+  /* =========================================================
+     Face cam — real camera face composited onto the boxers' heads
+     - Left half (P1's first-person view) shows the STREET CHAMP (character 1)
+       -> crop from the P2 zone (roi p2) top-centre.
+     - Right half (P2's first-person view) shows the SPEEDY FIGHTER (character 0)
+       -> crop from the P1 zone (roi p1) top-centre.
+     The crop comes from the same oriented frame as the motion ROI (drawCameraFrame
+     applies rotate + mirror), so the face follows camera rotation / mirroring.
+     If the browser exposes window.FaceDetector (Chromium), detected face boxes are
+     preferred (async, ~500ms); otherwise the ROI top-centre box is used automatically.
+     ========================================================= */
+  var FACE_SRC_W = 640, FACE_SRC_H = 480;
+  var FACE_CROP_X0 = 0.20, FACE_CROP_X1 = 0.80;   // horizontal centre 60% of the player ROI
+  var FACE_CROP_Y0 = 0.05, FACE_CROP_Y1 = 0.55;   // vertical top 5%..55% of the player ROI
+  var FACE_DETECT_MS = 500;                        // FaceDetector refresh interval
+  var FACE_TRACK_TTL_MS = 1600;                    // detected face box expires -> auto crop
+  var faceSrc = document.createElement('canvas');
+  faceSrc.width = FACE_SRC_W; faceSrc.height = FACE_SRC_H;
+  var faceSrcCtx = faceSrc.getContext('2d');
+  var faceSrcAt = 0;
+  var faceSrcLive = false;
+  var faceDetectorSupported = (typeof window.FaceDetector === 'function');
+  var faceDetector = null, faceDetectorBroken = false, faceDetectBusy = false, faceDetectAt = 0;
+  var faceTrackTarget = [null, null];   // latest detected face box per player (0 = P1, 1 = P2)
+  var faceTrackNow = [null, null];      // smoothed box currently used
+  var faceCropLast = [null, null];      // last crop drawn per character (debug / tests)
+
+  function faceCamActive() {
+    return faceCam && mode === 'camera' && !!stream && videoReady();
+  }
+  function resetFaceTracking() {
+    faceTrackTarget = [null, null];
+    faceTrackNow = [null, null];
+    faceDetectAt = 0;
+    faceSrcAt = 0;
+    faceSrcLive = false;
+  }
+  /* Default crop: top-centre of this player's ROI in the oriented frame (normalised 0..1). */
+  function defaultFaceCrop(i) {
+    var r = roiRect(i);
+    var rw = r.x1 - r.x0, rh = r.y1 - r.y0;
+    return {
+      x0: clamp(r.x0 + rw * FACE_CROP_X0, 0, 1), x1: clamp(r.x0 + rw * FACE_CROP_X1, 0, 1),
+      y0: clamp(r.y0 + rh * FACE_CROP_Y0, 0, 1), y1: clamp(r.y0 + rh * FACE_CROP_Y1, 0, 1),
+      source: 'roi'
+    };
+  }
+  function faceCamCrop(i, now) {
+    var tg = faceTrackTarget[i];
+    if (faceDetectorSupported && !faceDetectorBroken && tg && (now - tg.at) <= FACE_TRACK_TTL_MS) {
+      var cur = faceTrackNow[i];
+      if (!cur) cur = { x0: tg.x0, x1: tg.x1, y0: tg.y0, y1: tg.y1 };
+      else {
+        cur.x0 = lerp(cur.x0, tg.x0, 0.22); cur.x1 = lerp(cur.x1, tg.x1, 0.22);
+        cur.y0 = lerp(cur.y0, tg.y0, 0.22); cur.y1 = lerp(cur.y1, tg.y1, 0.22);
+      }
+      faceTrackNow[i] = cur;
+      return { x0: cur.x0, x1: cur.x1, y0: cur.y0, y1: cur.y1, source: 'detector' };
+    }
+    faceTrackNow[i] = null;
+    return defaultFaceCrop(i);
+  }
+  /* Refresh the oriented 640x480 source canvas (~30fps) from the live video. */
+  function updateFaceSource(now) {
+    faceSrcLive = false;
+    if (!faceCamActive()) return false;
+    if (!faceSrcAt || now - faceSrcAt >= 30) {
+      try { drawCameraFrame(faceSrcCtx, FACE_SRC_W, FACE_SRC_H); }
+      catch (e) { return false; }
+      faceSrcAt = now;
+    }
+    faceSrcLive = true;
+    updateFaceDetection(now);
+    return true;
+  }
+  function updateFaceDetection(now) {
+    if (!faceDetectorSupported || faceDetectorBroken || faceDetectBusy) return;
+    if (faceDetectAt && now - faceDetectAt < FACE_DETECT_MS) return;
+    faceDetectAt = now;
+    try {
+      if (!faceDetector) faceDetector = new window.FaceDetector({ fastMode: true, maxDetectedFaces: 4 });
+      faceDetectBusy = true;
+      var p = faceDetector.detect(faceSrc);
+      if (!p || !p.then) { faceDetectBusy = false; return; }
+      p.then(function (faces) {
+        faceDetectBusy = false;
+        var best = [null, null], bestD = [1e9, 1e9];
+        for (var f = 0; f < (faces ? faces.length : 0); f++) {
+          var bb = faces[f] && faces[f].boundingBox;
+          if (!bb || !(bb.width > 0) || !(bb.height > 0)) continue;
+          var mx = (bb.x + bb.width / 2) / FACE_SRC_W, my = (bb.y + bb.height / 2) / FACE_SRC_H;
+          for (var i = 0; i < 2; i++) {
+            var r = roiRect(i);
+            if (mx < r.x0 - 0.04 || mx > r.x1 + 0.04 || my < r.y0 - 0.14 || my > r.y1 + 0.04) continue;
+            var d = Math.abs(mx - (r.x0 + r.x1) / 2) + Math.max(0, my - (r.y0 + (r.y1 - r.y0) * 0.32));
+            if (d < bestD[i]) { bestD[i] = d; best[i] = bb; }
+          }
+        }
+        var at = performance.now();
+        for (var k = 0; k < 2; k++) {
+          var box = best[k];
+          if (!box) continue;   // keep the last box until its TTL expires
+          var side = Math.max(box.width, box.height) * 1.4;   // square crop with a little margin
+          var hw = (side / 2) / FACE_SRC_W, hh = (side / 2) / FACE_SRC_H;
+          var cx = (box.x + box.width / 2) / FACE_SRC_W, cy = (box.y + box.height / 2) / FACE_SRC_H;
+          faceTrackTarget[k] = {
+            x0: clamp(cx - hw, 0, 1), x1: clamp(cx + hw, 0, 1),
+            y0: clamp(cy - hh, 0, 1), y1: clamp(cy + hh, 0, 1),
+            at: at
+          };
+        }
+      }).catch(function () {
+        faceDetectBusy = false;
+        faceDetectorBroken = true;   // API present but rejected -> fall back to the ROI crop
+      });
+    } catch (e) {
+      faceDetectBusy = false;
+      faceDetectorBroken = true;
+    }
+  }
+  /* Draw the live camera face inside the boxer's head oval (character-local coords,
+     head centre 0,-232). Returns true when the real face was drawn, so the comic
+     eyes/nose/mouth/sunglasses are skipped. */
+  function drawCameraFace(c, st, ci) {
+    if (!st.faceCam || !faceSrcLive) return false;
+    var now = st.now;
+    var crop = faceCamCrop(ci, now);
+    faceCropLast[ci] = { x0: crop.x0, x1: crop.x1, y0: crop.y0, y1: crop.y1, source: crop.source };
+    var cx = 0, cy = -232;
+    var rx = ci === 0 ? 41 : 43;   // slightly inside the comic head outline (43x48 / 45x50)
+    var ry = ci === 0 ? 46 : 48;
+    var sx = crop.x0 * FACE_SRC_W, sy = crop.y0 * FACE_SRC_H;
+    var sw = Math.max(8, (crop.x1 - crop.x0) * FACE_SRC_W);
+    var sh = Math.max(8, (crop.y1 - crop.y0) * FACE_SRC_H);
+    // cover the oval box: keep the crop centre on the head centre and scale up to cover
+    var scale = Math.max((rx * 2) / sw, (ry * 2) / sh);
+    var dw = sw * scale, dh = sh * scale;
+    c.save();
+    // 1) clip to the inner head oval
+    c.beginPath();
+    c.ellipse(cx, cy, rx, ry, 0, 0, TAU);
+    c.clip();
+    // 2) real camera face (rotate/mirror already applied to faceSrc)
+    try { c.drawImage(faceSrc, sx, sy, sw, sh, cx - dw / 2, cy - dh / 2, dw, dh); }
+    catch (e) { c.restore(); return false; }
+    // 3) soft edge shading so the crop sits inside the head like a face
+    var vg = c.createRadialGradient(cx, cy - ry * 0.08, rx * 0.52, cx, cy, rx * 1.08);
+    vg.addColorStop(0, 'rgba(0,0,0,0)');
+    vg.addColorStop(0.82, 'rgba(8,4,20,0.10)');
+    vg.addColorStop(1, 'rgba(8,4,20,0.42)');
+    c.fillStyle = vg;
+    c.fillRect(cx - rx, cy - ry, rx * 2, ry * 2);
+    // 4) fun feedback on top of the real face: hit flush / bruises / KO wash / flash
+    var hitK = st.hitK || 0, koT = st.koT || 0;
+    var dmg = clamp(1 - (st.hpPct === undefined ? 1 : st.hpPct), 0, 1);
+    if (hitK > 0.02) {
+      c.fillStyle = 'rgba(255,60,70,' + (0.34 * hitK).toFixed(3) + ')';
+      c.fillRect(cx - rx, cy - ry, rx * 2, ry * 2);
+    }
+    var bruiseA = clamp(dmg * 0.85 + hitK * 0.6, 0, 0.78);
+    if (bruiseA > 0.04) {
+      c.save(); c.translate(cx - 15, cy + 4); c.rotate(-0.3);
+      c.fillStyle = 'rgba(104,22,92,' + (bruiseA * 0.78).toFixed(3) + ')';
+      c.beginPath(); c.ellipse(0, 0, 10.5, 6.8, 0, 0, TAU); c.fill();
+      c.fillStyle = 'rgba(206,44,86,' + (bruiseA * 0.5).toFixed(3) + ')';
+      c.beginPath(); c.ellipse(2, 1, 6, 3.8, 0, 0, TAU); c.fill();
+      c.restore();
+      if (dmg > 0.35 || hitK > 0.5) {
+        c.save(); c.translate(cx + 17, cy - 6); c.rotate(0.4);
+        c.fillStyle = 'rgba(96,28,108,' + (bruiseA * 0.65).toFixed(3) + ')';
+        c.beginPath(); c.ellipse(0, 0, 8.5, 5.5, 0, 0, TAU); c.fill();
+        c.restore();
+      }
+    }
+    if (koT > 0.05) {
+      c.fillStyle = 'rgba(150,170,255,' + (0.22 * koT).toFixed(3) + ')';
+      c.fillRect(cx - rx, cy - ry, rx * 2, ry * 2);
+    }
+    if (hitK > 0.6) {
+      c.fillStyle = 'rgba(255,255,255,' + (0.5 * (hitK - 0.6) / 0.4).toFixed(3) + ')';
+      c.fillRect(cx - rx, cy - ry, rx * 2, ry * 2);
+    }
+    c.restore();
+    // 5) crisp oval frame line inside the comic head outline
+    c.save();
+    c.strokeStyle = 'rgba(12,8,26,0.55)'; c.lineWidth = 2.4;
+    c.beginPath(); c.ellipse(cx, cy, rx, ry, 0, 0, TAU); c.stroke();
+    c.restore();
+    return true;
   }
 
   /* =========================================================
@@ -3092,6 +3316,8 @@
     // ear
     c.fillStyle = SKIN1; c.beginPath(); c.ellipse(cx - 42, cy + 4, 8, 12, -0.2, 0, TAU); c.fill(); c.stroke();
     c.beginPath(); c.arc(cx - 42, cy + 4, 4, -1, 1); c.strokeStyle = '#b06a42'; c.lineWidth = 2; c.stroke();
+    // live camera face (얼굴 캠 ON): real face under the hair / headband overlays
+    var faceDrawn = st.faceCam && drawCameraFace(c, st, 0);
     // hair fringe cap
     c.beginPath();
     c.moveTo(cx - 43, cy - 12);
@@ -3126,6 +3352,7 @@
     c.fillStyle = '#ffffff'; c.fill();
     c.restore();
 
+    if (!faceDrawn) {
     // face: brows / eyes / nose / mouth
     var ey = cy + 1;
     if (koT > 0) {
@@ -3182,6 +3409,7 @@
     // cheek blush/line
     c.strokeStyle = 'rgba(200,110,70,0.5)'; c.lineWidth = 2;
     c.beginPath(); c.moveTo(cx + 26, cy + 14); c.lineTo(cx + 33, cy + 10); c.stroke();
+    } // end comic face parts (!faceDrawn)
     // sweat drops on hit
     if (hitK > 0.15) {
       c.fillStyle = 'rgba(180,235,255,0.9)';
@@ -3201,6 +3429,8 @@
     // ears
     c.fillStyle = SKIN2; c.beginPath(); c.ellipse(cx - 44, cy + 4, 8, 12, -0.2, 0, TAU); c.fill(); c.stroke();
     c.beginPath(); c.ellipse(cx + 44, cy + 4, 8, 12, 0.2, 0, TAU); c.fill(); c.stroke();
+    // live camera face (얼굴 캠 ON): real face under the buzz cut / side fade overlays
+    var faceDrawn = st.faceCam && drawCameraFace(c, st, 1);
     // buzz cut cap with skin fade
     c.save();
     c.beginPath(); c.ellipse(cx, cy, 44, 49, 0, 0, TAU); c.clip();
@@ -3230,6 +3460,7 @@
     c.beginPath(); c.moveTo(cx - 45, cy - 12); c.lineTo(cx - 38, cy - 16); c.lineTo(cx - 36, cy + 6); c.lineTo(cx - 44, cy + 4); c.closePath(); c.fill();
     c.beginPath(); c.moveTo(cx + 45, cy - 12); c.lineTo(cx + 38, cy - 16); c.lineTo(cx + 36, cy + 6); c.lineTo(cx + 44, cy + 4); c.closePath(); c.fill();
 
+    if (!faceDrawn) {
     // facial hair: jaw stubble + goatee + mustache
     c.fillStyle = 'rgba(32,23,18,0.72)';
     c.beginPath();
@@ -3330,6 +3561,7 @@
     // cheek scar mark
     c.strokeStyle = 'rgba(150,90,55,0.65)'; c.lineWidth = 2;
     c.beginPath(); c.moveTo(cx - 34, cy + 8); c.lineTo(cx - 30, cy + 16); c.stroke();
+    } // end comic face parts (!faceDrawn)
   }
 
   function drawOpponentChar(v, ci, sc, now) {
@@ -3342,7 +3574,10 @@
     var pal = isP1 ? GLOVE_P1 : GLOVE_P2;
     var sway = Math.sin(now / 460 + ci * 2.1) * 5;
     var breath = Math.sin(now / 330 + ci * 0.8) * 2;
-    var st = { now: now, ext: ext, isHook: isHook, hitK: hitK, hitHeavy: hitHeavy, koT: koT, guarding: guarding, sway: sway };
+    var st = {
+      now: now, ext: ext, isHook: isHook, hitK: hitK, hitHeavy: hitHeavy, koT: koT, guarding: guarding, sway: sway,
+      faceCam: faceCamActive() && faceSrcLive, hpPct: p.maxHp ? p.hp / p.maxHp : 1
+    };
 
     c.save();
     c.translate(v.ax, v.hipY);
@@ -3906,6 +4141,9 @@
     gctx.clearRect(0, 0, W, H);
     if (state === 'start' || state === 'matchover') return;
 
+    // live camera source for the 얼굴 캠 face composite (rotate + mirror applied)
+    updateFaceSource(now);
+
     ensureBackgrounds();
     var sc = computeScene();
     applyPlayerPositions(sc);
@@ -3997,6 +4235,7 @@
     winsNeeded = maxRounds === 1 ? 1 : 2;
     dotsBuiltFor = -1;
     syncCamUI();
+    syncFaceCamUI();
     updateDots();
   }
 
@@ -4054,6 +4293,7 @@
     $('btn-sens').hidden = mode !== 'camera';
     $('btn-dist').hidden = mode !== 'camera';
     $('btn-height').hidden = mode !== 'camera';
+    $('btn-facecam').hidden = mode !== 'camera';
 
     $('round-label').textContent = maxRounds === 1 ? '단판 승부' : ('ROUND ' + roundNo + ' / ' + maxRounds);
 
@@ -4239,6 +4479,8 @@
   $('btn-mirror').addEventListener('click', function () { ensureAudio(); toggleCameraMirror(); sfx.beep(660, 0.05); });
   $('btn-mirror-start').addEventListener('click', function () { ensureAudio(); toggleCameraMirror(); sfx.beep(660, 0.05); });
   $('btn-mirror-pause').addEventListener('click', function () { ensureAudio(); toggleCameraMirror(); sfx.beep(660, 0.05); });
+  $('btn-facecam').addEventListener('click', function () { ensureAudio(); toggleFaceCam(); sfx.beep(faceCam ? 880 : 520, 0.05); });
+  $('btn-facecam-start').addEventListener('click', function () { ensureAudio(); toggleFaceCam(); sfx.beep(faceCam ? 880 : 520, 0.05); });
 
   $('btn-pause').addEventListener('click', function () { togglePause(); });
   $('btn-launcher').addEventListener('click', function () { goLauncher(); });
@@ -4305,6 +4547,9 @@
           roundWinner: roundWinner, roundReason: roundReason,
           timeLeft: timeLeft, elapsed: elapsed, roundSeconds: roundSeconds,
           sensKey: sensKey, distKey: distKey, heightKey: heightKey, muted: muted, camRot: camRot, camMirror: camMirror,
+          faceCam: faceCam, faceCamActive: faceCamActive() && faceSrcLive,
+          faceDetectorSupported: faceDetectorSupported && !faceDetectorBroken, faceDetectorBroken: faceDetectorBroken,
+          faceCrop: faceCropLast.map(function (f) { return f ? { x0: f.x0, x1: f.x1, y0: f.y0, y1: f.y1, source: f.source } : null; }),
           streamActive: !!(stream && stream.active),
           autostartWanted: autostartWanted, autostartBlocked: autostartBlocked, launcherUrl: LAUNCHER_URL,
           pip: { hidden: pipEl.hidden, w: pipCanvas.width, h: pipCanvas.height, cssW: pipCanvas.getBoundingClientRect().width, cssH: pipCanvas.getBoundingClientRect().height },
@@ -4375,6 +4620,8 @@
       },
       setDist: function (v) { setDist(v); return distKey; },
       setHeight: function (v) { setHeight(v); return heightKey; },
+      setFaceCam: function (v) { setFaceCam(!!v); return faceCam; },
+      faceCropOf: function (i) { var f = faceCropLast[Number(i)]; return f ? { x0: f.x0, x1: f.x1, y0: f.y0, y1: f.y1, source: f.source } : null; },
       clearEffects: clearEffects
     };
   }
