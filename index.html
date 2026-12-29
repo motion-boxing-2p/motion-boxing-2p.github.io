@@ -1,0 +1,2814 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#07060f">
+<meta name="description" content="TV 앞에 둘이 서서 카메라 모션으로 즐기는 2인 권투 게임. 왼쪽 P1 시안 글러브 vs 오른쪽 P2 레드·오렌지 글러브. 카메라 영상은 기기 안에서만 분석됩니다.">
+<title>🥊 2P 모션 권투 · MOTION BOXING 2P</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='88'%3E%F0%9F%A5%8A%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #06050f;
+    --ink: #f4f7ff;
+    --muted: #9aa3c7;
+    --p1: #2ff0ff;
+    --p1d: #1a7dff;
+    --p2: #ff8a3d;
+    --p2d: #ff3d3d;
+    --gold: #ffd23f;
+    --green: #5dffa8;
+    --red: #ff3b5c;
+    --font: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", "Segoe UI", system-ui, sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: var(--bg); color: var(--ink);
+    font-family: var(--font);
+    overflow: hidden;
+  }
+  body {
+    position: fixed; inset: 0;
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    user-select: none; -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+  button { font: inherit; color: inherit; }
+  [hidden] { display: none !important; }
+
+  #app {
+    --sat-top: env(safe-area-inset-top, 0px);
+    --sat-bottom: env(safe-area-inset-bottom, 0px);
+    position: fixed; inset: 0; width: 100%; height: 100vh; height: 100dvh;
+    overflow: hidden; isolation: isolate;
+    background: radial-gradient(110% 85% at 50% 0%, #1a1046 0%, #0a071b 55%, #04030b 100%);
+  }
+
+  /* ---------- Background FX (visible when camera is off) ---------- */
+  #bgfx {
+    position: absolute; inset: 0; z-index: 0; overflow: hidden;
+    opacity: 1; transition: opacity .35s ease;
+    background:
+      radial-gradient(90% 70% at 50% 0%, rgba(74, 28, 164, .55), transparent 62%),
+      radial-gradient(75% 60% at 100% 100%, rgba(255, 122, 47, .20), transparent 62%),
+      radial-gradient(65% 55% at 0% 84%, rgba(41, 242, 255, .16), transparent 60%),
+      #06050f;
+  }
+  #app.camera-on #bgfx { opacity: 0; }
+  #bgfx::before {
+    content: ""; position: absolute; inset: -25% -10% -15% -10%;
+    background-image:
+      linear-gradient(rgba(255, 255, 255, .04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, .04) 1px, transparent 1px);
+    background-size: 46px 46px;
+    transform: perspective(620px) rotateX(56deg) translateY(14%);
+    -webkit-mask-image: linear-gradient(to bottom, transparent 8%, #000 48%, transparent 96%);
+    mask-image: linear-gradient(to bottom, transparent 8%, #000 48%, transparent 96%);
+    pointer-events: none;
+  }
+  #bgfx::after {
+    content: ""; position: absolute; left: 50%; top: 45%;
+    width: min(76vmin, 540px); aspect-ratio: 1; border-radius: 50%;
+    transform: translate(-50%, -50%);
+    border: 1px solid rgba(41, 242, 255, .16);
+    box-shadow: 0 0 0 42px rgba(41, 242, 255, .035), 0 0 0 124px rgba(255, 122, 47, .03), inset 0 0 110px rgba(41, 242, 255, .10);
+    animation: ringPulse 4.8s ease-in-out infinite;
+    pointer-events: none;
+  }
+  #bgfx span {
+    position: absolute; border-radius: 50%; filter: blur(64px); opacity: .52;
+    animation: orbDrift 10s ease-in-out infinite alternate; pointer-events: none;
+  }
+  #bgfx span:nth-child(1) { width: 46vmax; height: 46vmax; background: #3b1c9e; left: -14vmax; top: -12vmax; }
+  #bgfx span:nth-child(2) { width: 36vmax; height: 36vmax; background: #c3138f; right: -12vmax; bottom: -10vmax; animation-delay: -3.5s; }
+  #bgfx span:nth-child(3) { width: 26vmax; height: 26vmax; background: #0b6f95; left: 18%; bottom: -12vmax; animation-delay: -6.5s; }
+  @keyframes orbDrift { from { transform: translate3d(-3%, -2%, 0) scale(1); } to { transform: translate3d(4%, 4%, 0) scale(1.08); } }
+  @keyframes ringPulse { 0%, 100% { opacity: .72; transform: translate(-50%, -50%) scale(1); } 50% { opacity: 1; transform: translate(-50%, -50%) scale(1.035); } }
+
+  /* ---------- Camera stage & game canvas ---------- */
+  #stage { position: absolute; inset: 0; z-index: 2; }
+  #cam {
+    position: absolute; left: 50%; top: 50%;
+    width: 100%; height: 100%;
+    object-fit: cover;
+    transform-origin: 50% 50%;
+    transform: translate(-50%, -50%) scaleX(-1);
+    opacity: 0;
+    transition: opacity .35s ease;
+    background: #000;
+    pointer-events: none;
+    filter: saturate(1.05) contrast(1.03);
+  }
+  #app.camera-on #cam { opacity: .66; }
+  #vignette {
+    position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .35s ease;
+    background:
+      linear-gradient(180deg, rgba(4, 3, 12, .82) 0%, rgba(4, 3, 12, .22) 20%, rgba(4, 3, 12, .05) 46%, rgba(4, 3, 12, .40) 100%),
+      radial-gradient(95% 75% at 50% 50%, transparent 44%, rgba(4, 3, 12, .60) 100%);
+  }
+  #app.camera-on #vignette { opacity: 1; }
+  #game {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    pointer-events: none; touch-action: none;
+  }
+  #app.touch-live #game { pointer-events: auto; cursor: crosshair; touch-action: none; }
+  #motion { position: fixed; left: -9999px; top: 0; width: 160px; height: 120px; opacity: 0; pointer-events: none; }
+
+  /* ---------- HUD ---------- */
+  #hud {
+    position: absolute; z-index: 10; top: 0; left: 0; right: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: start;
+    gap: 6px;
+    padding: calc(var(--sat-top, 0px) + 8px) 10px 8px;
+    background: linear-gradient(180deg, rgba(4, 3, 12, .88) 0%, rgba(4, 3, 12, .55) 66%, rgba(4, 3, 12, 0) 100%);
+    pointer-events: none;
+  }
+  #hud > * { pointer-events: auto; }
+
+  .hp-block { display: flex; flex-direction: column; min-width: 0; gap: 4px; }
+  .hp-block.p2 { align-items: flex-end; }
+  .hp-top { display: flex; align-items: center; gap: 6px; width: 100%; }
+  .hp-block.p2 .hp-top { flex-direction: row-reverse; }
+  .pbadge {
+    flex: 0 0 auto;
+    padding: 2px 9px;
+    border-radius: 9px;
+    font-size: 13px;
+    font-weight: 900;
+    letter-spacing: .02em;
+    color: #04101c;
+    background: linear-gradient(135deg, #7ff7ff, #3fa0ff);
+    box-shadow: 0 0 14px rgba(47, 240, 255, .45);
+  }
+  .hp-block.p2 .pbadge { background: linear-gradient(135deg, #ffbe6a, #ff5a3c); box-shadow: 0 0 14px rgba(255, 122, 47, .5); color: #2a0d00; }
+  .dots { display: inline-flex; gap: 3px; flex: 0 0 auto; }
+  .dot {
+    width: 13px; height: 13px; border-radius: 50%;
+    background: rgba(255, 255, 255, .12);
+    border: 1.5px solid rgba(255, 255, 255, .30);
+    display: inline-block;
+  }
+  .dot.on { background: radial-gradient(circle at 35% 30%, #fff7c2, #ffd23f 60%, #ff9d2e); border-color: #ffe68f; box-shadow: 0 0 10px rgba(255, 210, 63, .8); }
+  .hp-num {
+    margin-left: auto;
+    font-size: clamp(15px, 2.2vw, 22px);
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    color: #fff;
+    text-shadow: 0 0 12px rgba(47, 240, 255, .45), 0 2px 6px rgba(0, 0, 0, .6);
+  }
+  .hp-block.p2 .hp-num { margin-left: 0; margin-right: auto; text-shadow: 0 0 12px rgba(255, 122, 47, .5), 0 2px 6px rgba(0, 0, 0, .6); }
+  .hp-bar {
+    position: relative;
+    width: 100%;
+    height: clamp(13px, 2.1vw, 21px);
+    border-radius: 99px;
+    background: rgba(255, 255, 255, .10);
+    border: 1px solid rgba(255, 255, 255, .16);
+    overflow: hidden;
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, .5);
+  }
+  .hp-bar i { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 99px; }
+  .hp-block.p2 .hp-bar i { left: auto; right: 0; }
+  .hp-ghost { background: rgba(255, 255, 255, .62); transition: width .08s linear; }
+  .hp-fill { background: linear-gradient(90deg, #22d4ff, #5b8cff 70%, #9a7bff); box-shadow: 0 0 16px rgba(47, 240, 255, .6); transition: width .12s ease-out; }
+  .hp-block.p2 .hp-fill { background: linear-gradient(270deg, #ffb03a, #ff6a2b 55%, #ff3d55); box-shadow: 0 0 16px rgba(255, 122, 47, .6); }
+  .hp-fill.low { background: linear-gradient(90deg, #ff3b5c, #ff9d2e) !important; animation: lowPulse .5s ease-in-out infinite alternate; }
+  .hp-block.hurt .hp-bar { animation: hurtShake .22s linear; }
+  @keyframes hurtShake { 0% { transform: translateX(0); } 25% { transform: translateX(-3px); } 50% { transform: translateX(3px); } 75% { transform: translateX(-2px); } 100% { transform: translateX(0); } }
+  @keyframes lowPulse { from { transform: scale(1); } to { transform: scale(1.12); } }
+
+  .combo-badge {
+    display: inline-flex; align-items: baseline; gap: 4px;
+    min-height: 20px; padding: 1px 9px;
+    border-radius: 99px;
+    background: rgba(255, 210, 63, .14);
+    border: 1px solid rgba(255, 210, 63, .45);
+    font-size: 11px; font-weight: 900; letter-spacing: .03em;
+    color: #ffe68f;
+    white-space: nowrap;
+    opacity: 0; transform: scale(.8);
+    transition: opacity .12s ease, transform .12s ease;
+  }
+  .combo-badge.show { opacity: 1; transform: scale(1); }
+  .combo-badge b { font-size: 15px; color: #fff; text-shadow: 0 0 12px rgba(255, 210, 63, .9); }
+  .combo-badge.pop { animation: comboPop .24s cubic-bezier(.2, 1.5, .4, 1); }
+  @keyframes comboPop { 0% { transform: scale(1.5); } 100% { transform: scale(1); } }
+
+  .round-center { display: flex; flex-direction: column; align-items: center; flex: 0 0 auto; min-width: 78px; padding-top: 1px; }
+  .round-label {
+    font-size: 10px; font-weight: 800; letter-spacing: .16em;
+    color: #bfe9ff; white-space: nowrap;
+    text-shadow: 0 0 10px rgba(47, 240, 255, .4);
+  }
+  .time-row { display: flex; align-items: baseline; gap: 2px; line-height: 1; margin-top: 1px; }
+  #timer {
+    font-size: clamp(23px, 5.4vw, 36px); font-weight: 900;
+    font-variant-numeric: tabular-nums; letter-spacing: -.02em;
+    text-shadow: 0 0 16px rgba(255, 255, 255, .35), 0 2px 8px rgba(0, 0, 0, .55);
+  }
+  #timer.low { color: var(--red); text-shadow: 0 0 18px rgba(255, 59, 92, .85); animation: lowPulse .55s ease-in-out infinite alternate; }
+  .time-row span { font-size: 10px; font-weight: 700; color: #c9d2f2; }
+  .time-bar { width: clamp(62px, 16vw, 104px); height: 5px; margin-top: 3px; border-radius: 99px; background: rgba(255, 255, 255, .15); overflow: hidden; }
+  .time-bar i { display: block; width: 100%; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--p1), var(--p2)); box-shadow: 0 0 10px rgba(47, 240, 255, .6); }
+  .time-bar i.low { background: linear-gradient(90deg, #ff3b5c, #ff9d2e); box-shadow: 0 0 10px rgba(255, 59, 92, .7); }
+
+  /* ---------- Floating toolbar under HUD ---------- */
+  #toolbar {
+    position: absolute; z-index: 12; left: 50%; transform: translateX(-50%);
+    top: 80px;
+    display: flex; align-items: center; gap: 5px;
+    padding: 4px 5px;
+    border-radius: 14px;
+    background: rgba(8, 7, 24, .62);
+    border: 1px solid rgba(255, 255, 255, .10);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    max-width: calc(100% - 12px);
+    white-space: nowrap;
+  }
+  .mode-badge {
+    padding: 3px 8px; border-radius: 99px;
+    font-size: 10px; font-weight: 800; letter-spacing: .01em;
+    color: #bff6ff; background: rgba(47, 240, 255, .12);
+    border: 1px solid rgba(47, 240, 255, .30);
+    white-space: nowrap;
+  }
+  .mode-badge.touch { color: #ffd0c2; background: rgba(255, 122, 47, .14); border-color: rgba(255, 122, 47, .36); }
+  .chip {
+    height: 30px; padding: 0 8px; border-radius: 10px;
+    border: 1px solid rgba(47, 240, 255, .32);
+    background: rgba(11, 10, 32, .68);
+    font-size: 11px; font-weight: 700; color: #cfefff;
+    display: inline-flex; align-items: center; gap: 4px;
+    white-space: nowrap; cursor: pointer; touch-action: manipulation;
+  }
+  .chip b { color: var(--p1); font-weight: 900; }
+  .chip:active { transform: scale(.95); }
+  .icon-btn {
+    width: 32px; height: 32px; flex: 0 0 auto;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, .18);
+    background: rgba(11, 10, 32, .68);
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 15px; line-height: 1; padding: 0;
+    cursor: pointer; touch-action: manipulation;
+    transition: transform .1s, background .15s, opacity .15s;
+  }
+  .icon-btn:active { transform: scale(.93); }
+  .icon-btn:disabled { opacity: .32; cursor: default; }
+  .icon-btn.muted { background: rgba(255, 59, 92, .18); border-color: rgba(255, 59, 92, .45); }
+  .icon-btn:focus-visible, .chip:focus-visible, .cam-btn:focus-visible, .btn:focus-visible, .segmented button:focus-visible, .pad-btn:focus-visible {
+    outline: 2px solid var(--p1); outline-offset: 2px;
+  }
+
+  /* ---------- Camera rotation / mirror controls ---------- */
+  .cam-adjust-row { display: flex; gap: 6px; }
+  .cam-btn {
+    flex: 1; min-width: 0;
+    min-height: 42px; padding: 0 9px;
+    border-radius: 13px;
+    border: 1px solid rgba(47, 240, 255, .32);
+    background: rgba(4, 3, 14, .68);
+    color: #cfefff; font-size: 13px; font-weight: 800;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    white-space: nowrap; cursor: pointer; touch-action: manipulation;
+    transition: transform .1s, background .16s, color .16s, border-color .16s, box-shadow .16s;
+  }
+  .cam-btn:active { transform: scale(.96); }
+  .cam-btn b { font-weight: 900; font-variant-numeric: tabular-nums; }
+  .cam-btn.on {
+    background: linear-gradient(135deg, #5ff5ff 0%, #6ea8ff 100%);
+    color: #04101c; border-color: transparent;
+    box-shadow: 0 6px 20px rgba(47, 240, 255, .28), inset 0 1px 0 rgba(255, 255, 255, .55);
+  }
+  #cam-adjust {
+    position: absolute; z-index: 22; top: 122px; right: 10px;
+    display: flex; gap: 6px;
+    max-width: calc(100% - 20px);
+  }
+  #cam-adjust .cam-btn {
+    flex: 0 0 auto; min-height: 34px; padding: 0 10px; border-radius: 11px;
+    font-size: 11.5px;
+    background: rgba(11, 10, 32, .74);
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  }
+  #cam-adjust .cam-btn.on { background: linear-gradient(135deg, #5ff5ff 0%, #6ea8ff 100%); color: #04101c; }
+
+  /* ---------- Zone tags ---------- */
+  #zone-tags { position: absolute; z-index: 11; left: 0; right: 0; top: 162px; pointer-events: none; display: flex; justify-content: space-between; padding: 0 12px; }
+  .zone-tag {
+    padding: 3px 10px; border-radius: 99px;
+    font-size: 11px; font-weight: 900; letter-spacing: .02em;
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  }
+  .zone-tag.p1 { color: #bdf7ff; background: rgba(8, 30, 52, .66); border: 1.5px dashed rgba(47, 240, 255, .65); }
+  .zone-tag.p2 { color: #ffd9bd; background: rgba(52, 18, 8, .66); border: 1.5px dashed rgba(255, 122, 47, .68); }
+
+  /* ---------- Motion gauges ---------- */
+  #gauges {
+    position: absolute; z-index: 12; left: 0; right: 0;
+    bottom: calc(var(--sat-bottom, 0px) + 10px);
+    display: flex; justify-content: space-between; gap: 10px;
+    padding: 0 12px; pointer-events: none;
+  }
+  .gauge {
+    width: min(40vw, 360px); min-width: 0;
+    padding: 7px 10px 8px;
+    border-radius: 14px;
+    background: rgba(6, 6, 22, .66);
+    border: 1px solid rgba(255, 255, 255, .12);
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  }
+  .gauge.p1 { border-color: rgba(47, 240, 255, .30); }
+  .gauge.p2 { border-color: rgba(255, 122, 47, .30); }
+  .g-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin-bottom: 5px; }
+  .g-name { font-size: 10.5px; font-weight: 800; letter-spacing: .04em; color: #9fd9ff; white-space: nowrap; }
+  .gauge.p2 .g-name { color: #ffbe8f; }
+  .g-status { font-size: 12px; font-weight: 900; color: #d6f6ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .g-status.ready { color: #7dffb0; }
+  .g-status.swing { color: #ffd23f; }
+  .g-status.attack { color: #fff; text-shadow: 0 0 12px rgba(255, 210, 63, .9); }
+  .g-status.guard { color: #6ed8ff; }
+  .g-status.wait { color: #9aa3c7; }
+  .g-status.ai { color: #c9b8ff; }
+  .g-bar {
+    position: relative; height: 12px; border-radius: 99px;
+    background: rgba(255, 255, 255, .10);
+    border: 1px solid rgba(255, 255, 255, .12);
+    overflow: hidden;
+  }
+  .g-fill { display: block; height: 100%; width: 0%; border-radius: 99px; background: linear-gradient(90deg, #25e0ff, #5dffa8); transition: width .06s linear; }
+  .gauge.p2 .g-fill { background: linear-gradient(90deg, #ffb03a, #ff6a2b); }
+  .g-fill.swing { background: linear-gradient(90deg, #ffd23f, #ff9d2e); }
+  .g-fill.attack { background: linear-gradient(90deg, #ffffff, #ffd23f); }
+  .g-fill.guard { background: linear-gradient(90deg, #2f8fff, #6ed8ff); }
+  .g-fill.wait, .g-fill.ai { opacity: .35; }
+  .g-mark { position: absolute; top: -1px; bottom: -1px; width: 2px; background: rgba(255, 255, 255, .85); box-shadow: 0 0 6px rgba(255, 255, 255, .8); }
+  .g-mark.jab { opacity: .65; }
+  .g-mark.hook { background: var(--gold); box-shadow: 0 0 6px rgba(255, 210, 63, .9); }
+
+  /* ---------- Touch pads (touch/keyboard mode) ---------- */
+  #touch-pads {
+    position: absolute; z-index: 12; left: 0; right: 0;
+    bottom: calc(var(--sat-bottom, 0px) + 8px);
+    display: flex; justify-content: space-between; align-items: flex-end; gap: 10px;
+    padding: 0 10px; pointer-events: none;
+  }
+  .pad { display: flex; gap: 5px; pointer-events: auto; }
+  .pad.p2 { flex-direction: row-reverse; }
+  .pad-btn {
+    min-width: 62px; min-height: 56px;
+    padding: 4px 8px;
+    border-radius: 14px;
+    border: 1px solid rgba(47, 240, 255, .38);
+    background: rgba(8, 16, 40, .74);
+    color: #d6f6ff;
+    font-size: 12px; font-weight: 900;
+    display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    cursor: pointer; touch-action: none;
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+    transition: transform .08s, background .12s;
+  }
+  .pad.p2 .pad-btn { border-color: rgba(255, 122, 47, .42); background: rgba(44, 14, 8, .74); color: #ffe1cc; }
+  .pad-btn kbd {
+    font-family: inherit; font-size: 10px; font-weight: 800;
+    padding: 1px 5px; border-radius: 5px;
+    background: rgba(255, 255, 255, .12); color: #fff;
+  }
+  .pad-btn:active, .pad-btn.held { transform: scale(.95); background: rgba(47, 240, 255, .28); }
+  .pad.p2 .pad-btn:active, .pad.p2 .pad-btn.held { background: rgba(255, 122, 47, .30); }
+  .pad.ai .pad-btn { opacity: .35; pointer-events: none; }
+
+  /* ---------- Screens & panels ---------- */
+  .screen {
+    position: absolute; inset: 0; z-index: 40;
+    display: flex; align-items: center; justify-content: center;
+    padding: calc(var(--sat-top, 0px) + 12px) 12px calc(var(--sat-bottom, 0px) + 12px);
+    overflow: hidden;
+  }
+  .screen.dim { background: rgba(4, 3, 12, .58); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+  #screen-result { background: rgba(4, 3, 12, .52); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+
+  .panel {
+    position: relative;
+    width: min(520px, 100%);
+    max-height: 100%;
+    overflow: auto;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    border-radius: 26px;
+    padding: 22px 18px 16px;
+    background: linear-gradient(165deg, rgba(24, 20, 60, .94), rgba(9, 8, 24, .96));
+    border: 1px solid rgba(124, 240, 255, .22);
+    box-shadow: 0 24px 70px rgba(0, 0, 0, .62), 0 0 52px rgba(255, 122, 47, .10), inset 0 1px 0 rgba(255, 255, 255, .08);
+    -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+  }
+  .panel::-webkit-scrollbar { width: 0; }
+  .panel-mute { position: absolute; top: 14px; right: 14px; z-index: 2; }
+
+  /* Start panel: 2 columns on wide screens */
+  .start-panel { width: min(1040px, 100%); display: grid; grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); column-gap: 26px; row-gap: 10px; align-items: center; padding-top: 22px; }
+  .start-hero { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .brand { display: flex; align-items: center; gap: 12px; padding-right: 40px; }
+  .brand-emoji { font-size: clamp(36px, 7vw, 52px); line-height: 1; filter: drop-shadow(0 0 16px rgba(255, 90, 60, .68)); animation: floaty 2.8s ease-in-out infinite; }
+  @keyframes floaty { 0%, 100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-5px) rotate(4deg); } }
+  .eyebrow { margin: 0 0 2px; font-size: 9.5px; letter-spacing: .30em; font-weight: 800; color: var(--p1); text-shadow: 0 0 12px rgba(47, 240, 255, .45); }
+  h1 {
+    margin: 0; font-size: clamp(30px, 5.4vw, 52px); line-height: 1.02; font-weight: 900; letter-spacing: -.035em;
+    background: linear-gradient(95deg, #8ff7ff 4%, #ffffff 30%, #ffb27a 62%, #ffd43b 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 0 20px rgba(47, 240, 255, .22));
+    white-space: nowrap;
+  }
+  .tagline { margin: 10px 0 0; color: #c4cdf0; font-size: 14px; line-height: 1.55; font-weight: 700; }
+  .tagline .c1 { color: var(--p1); }
+  .tagline .c2 { color: var(--p2); }
+  .hero-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .hero-chips span {
+    padding: 5px 10px; border-radius: 99px;
+    font-size: 11px; font-weight: 800; color: #d8e3ff;
+    background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .10);
+    white-space: nowrap;
+  }
+  .hero-chips span:nth-child(1) { color: #9ff7ff; border-color: rgba(47, 240, 255, .28); }
+  .hero-chips span:nth-child(2) { color: #ffe58a; border-color: rgba(255, 210, 63, .30); }
+  .hero-chips span:nth-child(3) { color: #b8ffd6; border-color: rgba(93, 255, 168, .30); }
+  .hero-note { margin: 10px 0 0; font-size: 12px; line-height: 1.55; color: #9fb1d6; font-weight: 600; }
+  .hero-note b { color: #e3e9ff; }
+
+  .start-controls { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
+  .start-controls > .setting:first-child .setting-head { padding-right: 34px; }
+  .setting-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
+  .setting-label { font-size: 12.5px; font-weight: 800; color: #e3e9ff; letter-spacing: .01em; white-space: nowrap; }
+  .setting-hint { font-size: 10.5px; color: #8f9ac2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .setting.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .segmented { display: flex; gap: 5px; padding: 4px; border-radius: 15px; background: rgba(4, 3, 14, .68); border: 1px solid rgba(255, 255, 255, .09); }
+  .segmented button {
+    flex: 1; min-width: 0; min-height: 40px;
+    border: 0; border-radius: 11px; background: transparent; color: #aab3d6;
+    font-size: 13px; font-weight: 800; cursor: pointer;
+    transition: background .16s, color .16s, box-shadow .16s, transform .1s;
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    white-space: nowrap; touch-action: manipulation; padding: 0 6px;
+  }
+  .segmented button:active { transform: scale(.96); }
+  .segmented button.active {
+    background: linear-gradient(135deg, #5ff5ff 0%, #6ea8ff 100%);
+    color: #04101c;
+    box-shadow: 0 6px 20px rgba(47, 240, 255, .28), inset 0 1px 0 rgba(255, 255, 255, .55);
+  }
+  .keys-hint { display: flex; flex-wrap: wrap; gap: 6px 12px; padding: 7px 10px; border-radius: 13px; background: rgba(4, 3, 14, .5); border: 1px solid rgba(255, 255, 255, .07); font-size: 11px; font-weight: 700; color: #b9c3e8; }
+  .kh b { margin-right: 3px; }
+  .kh.p1 b { color: var(--p1); }
+  .kh.p2 b { color: var(--p2); }
+  kbd { font-family: inherit; font-size: 10px; font-weight: 800; padding: 1px 5px; margin: 0 2px; border-radius: 5px; background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 255, 255, .16); color: #fff; }
+
+  .actions { display: flex; flex-direction: column; gap: 8px; margin-top: 2px; }
+  .actions.row { flex-direction: row; }
+  .actions.row .btn { flex: 1; min-width: 0; }
+  .btn {
+    position: relative; min-height: 52px; padding: 0 14px; border-radius: 17px; border: 0;
+    font-size: 15.5px; font-weight: 900; letter-spacing: -.01em; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    transition: transform .1s, filter .15s, box-shadow .15s, opacity .15s;
+    touch-action: manipulation;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn.primary {
+    background: linear-gradient(135deg, #18c9ff 0%, #3d7bff 34%, #ff2d7a 72%, #ff9d2e 100%);
+    color: #fff;
+    box-shadow: 0 12px 30px rgba(61, 123, 255, .32), inset 0 0 0 1px rgba(255, 255, 255, .22);
+    text-shadow: 0 1px 8px rgba(0, 0, 0, .32);
+  }
+  .btn.primary:hover { filter: brightness(1.07); }
+  .btn.primary:disabled { opacity: .62; cursor: wait; filter: saturate(.55); }
+  .btn.ghost { min-height: 47px; font-size: 14px; color: #bff6ff; background: rgba(47, 240, 255, .08); border: 1px solid rgba(47, 240, 255, .38); }
+  .btn.ghost:hover { background: rgba(47, 240, 255, .14); }
+  .btn:disabled { cursor: default; }
+
+  .notice { padding: 10px 12px; border-radius: 14px; font-size: 12px; line-height: 1.55; word-break: keep-all; overflow-wrap: anywhere; }
+  .notice.error { background: rgba(255, 59, 92, .12); border: 1px solid rgba(255, 59, 92, .42); color: #ffd6dd; }
+  .notice.error b { color: #fff; }
+  .privacy { margin: 0; text-align: center; font-size: 10.5px; line-height: 1.5; color: #9fb1d6; }
+  .privacy strong, .privacy b { color: #bff6ff; }
+
+  /* Pause panel */
+  .pause-panel { width: min(380px, 100%); text-align: center; }
+  .pause-panel h2 { margin: 0; font-size: 28px; font-weight: 900; }
+  .pause-desc { margin: 8px 0 14px; font-size: 12.5px; color: #aeb8dc; }
+  .pause-panel .setting { text-align: left; margin-bottom: 12px; }
+  .pause-panel .actions { margin-top: 4px; }
+
+  /* Result panel */
+  .result-panel { width: min(500px, 100%); text-align: center; padding-top: 22px; }
+  .result-panel h2 { margin: 0; font-size: clamp(26px, 7vw, 38px); font-weight: 900; letter-spacing: -.03em; }
+  .result-score { margin: 8px 0 0; font-size: 15px; font-weight: 800; color: #ffe68f; }
+  .stats-table { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+  .st-col { padding: 10px 12px; border-radius: 15px; background: rgba(4, 3, 14, .58); border: 1px solid rgba(255, 255, 255, .08); text-align: left; }
+  .st-col.p1 { border-color: rgba(47, 240, 255, .30); }
+  .st-col.p2 { border-color: rgba(255, 122, 47, .30); }
+  .st-col h3 { margin: 0 0 5px; font-size: 13px; font-weight: 900; letter-spacing: .06em; }
+  .st-col.p1 h3 { color: var(--p1); }
+  .st-col.p2 h3 { color: var(--p2); }
+  .st-col p { margin: 3px 0; font-size: 12px; color: #9aa3c7; display: flex; justify-content: space-between; gap: 6px; }
+  .st-col p b { color: #fff; font-weight: 900; font-variant-numeric: tabular-nums; }
+  .result-panel .actions { margin-top: 14px; }
+  .result-mode { margin: 10px 0 0; font-size: 11px; font-weight: 700; color: #8f9ac2; }
+
+  /* Round banner */
+  .round-banner {
+    position: absolute; z-index: 32; left: 50%; top: 42%;
+    transform: translate(-50%, -50%);
+    padding: 14px 30px 12px;
+    border-radius: 22px;
+    background: linear-gradient(160deg, rgba(20, 16, 52, .92), rgba(8, 7, 22, .94));
+    border: 1.5px solid rgba(255, 210, 63, .5);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, .6), 0 0 46px rgba(255, 210, 63, .22);
+    text-align: center; white-space: nowrap; pointer-events: none;
+    animation: bannerIn .32s cubic-bezier(.2, .9, .25, 1.15) both;
+  }
+  @keyframes bannerIn { from { opacity: 0; transform: translate(-50%, -50%) scale(.8); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+  .rb-main { font-size: clamp(22px, 4.2vw, 40px); font-weight: 900; letter-spacing: -.02em; color: #fff; text-shadow: 0 0 20px rgba(255, 210, 63, .5); }
+  .rb-main.p1 { color: #9ff7ff; text-shadow: 0 0 20px rgba(47, 240, 255, .6); }
+  .rb-main.p2 { color: #ffc08a; text-shadow: 0 0 20px rgba(255, 122, 47, .6); }
+  .rb-sub { margin-top: 3px; font-size: 13px; font-weight: 800; color: #ffe68f; letter-spacing: .04em; }
+
+  /* Countdown overlay */
+  .countdown {
+    position: absolute; inset: 0; z-index: 30;
+    display: flex; align-items: center; justify-content: center;
+    pointer-events: none; font-weight: 900;
+    font-size: clamp(100px, 30vw, 220px); color: #fff;
+    text-shadow: 0 0 30px rgba(47, 240, 255, .92), 0 0 84px rgba(255, 43, 160, .72);
+    opacity: 0;
+  }
+  .countdown.show { opacity: 1; }
+  .countdown span { display: block; animation: cdPop .68s cubic-bezier(.2, .9, .2, 1) both; white-space: nowrap; }
+  .countdown.round { font-size: clamp(46px, 11vw, 110px); letter-spacing: -.02em; color: #bff6ff; }
+  .countdown.fight { font-size: clamp(70px, 19vw, 168px); letter-spacing: -.04em; font-style: italic; color: #fff2b8; text-shadow: 0 0 34px rgba(255, 210, 63, .95), 0 0 92px rgba(255, 43, 160, .82); }
+  .countdown.timeup { font-size: clamp(64px, 18vw, 150px); color: #bff6ff; text-shadow: 0 0 34px rgba(47, 240, 255, .95), 0 0 92px rgba(255, 43, 160, .82); }
+  .countdown.ko {
+    font-size: clamp(90px, 26vw, 210px); font-style: italic; letter-spacing: -.04em;
+    color: #fff3c4;
+    text-shadow: 0 0 22px #ff3b3b, 0 0 60px #ff2d55, 0 0 120px rgba(255, 157, 46, .9);
+  }
+  .countdown.ko span { animation: koPop .9s cubic-bezier(.16, 1.12, .3, 1) both; }
+  @keyframes koPop {
+    0% { transform: scale(2.6) rotate(-8deg); opacity: 0; filter: blur(8px); }
+    26% { transform: scale(1) rotate(-4deg); opacity: 1; filter: blur(0); }
+    84% { opacity: 1; transform: scale(1.03) rotate(-4deg); }
+    100% { opacity: .0; transform: scale(1.12) rotate(-4deg); }
+  }
+  @keyframes cdPop {
+    0% { transform: scale(1.9); opacity: 0; filter: blur(6px); }
+    22% { transform: scale(1); opacity: 1; filter: blur(0); }
+    78% { opacity: 1; }
+    100% { transform: scale(.86); opacity: .08; }
+  }
+
+  /* ---------- Compact landscape phones ---------- */
+  @media (orientation: landscape) and (max-height: 560px) {
+    .screen { padding: calc(var(--sat-top, 0px) + 6px) 10px calc(var(--sat-bottom, 0px) + 6px); }
+    .start-panel { width: min(900px, 100%); column-gap: 16px; row-gap: 4px; padding: 12px 16px; border-radius: 20px; }
+    .start-panel .panel-mute { top: 8px; right: 8px; width: 30px; height: 30px; font-size: 13px; }
+    .brand-emoji { font-size: 30px; }
+    .eyebrow { font-size: 8px; }
+    h1 { font-size: clamp(22px, 4vw, 32px); }
+    .tagline { margin-top: 5px; font-size: 11.5px; line-height: 1.4; }
+    .hero-chips { display: none; }
+    .hero-note { font-size: 10.5px; margin-top: 5px; }
+    .start-controls { gap: 5px; }
+    .setting-head { margin-bottom: 2px; }
+    .setting-label { font-size: 10.5px; }
+    .setting-hint { display: none; }
+    .segmented { padding: 3px; border-radius: 12px; gap: 3px; }
+    .segmented button { min-height: 30px; font-size: 11px; border-radius: 9px; }
+    .cam-btn { min-height: 30px; font-size: 11px; border-radius: 9px; }
+    .keys-hint { display: none; }
+    .btn { min-height: 40px; font-size: 13px; border-radius: 13px; }
+    .btn.ghost { min-height: 36px; font-size: 12px; }
+    .privacy { font-size: 9px; line-height: 1.3; }
+    .notice { font-size: 10px; padding: 6px 8px; }
+    .pause-panel { padding: 14px 18px; }
+    .pause-panel h2 { font-size: 22px; }
+  }
+
+  /* ---------- Narrow phones ---------- */
+  @media (max-width: 760px) {
+    .start-panel { grid-template-columns: minmax(0, 1fr); width: min(520px, 100%); column-gap: 0; row-gap: 10px; padding: 20px 14px 14px; }
+    .start-hero { align-items: center; text-align: center; }
+    .brand { padding-right: 36px; }
+    h1 { font-size: clamp(30px, 9.6vw, 42px); }
+    .hero-chips { justify-content: center; }
+    .hero-note { text-align: center; }
+    .setting.two-col { gap: 8px; }
+    .segmented button { font-size: 12px; min-height: 38px; }
+    .segmented button {
+      white-space: normal; line-height: 1.15; word-break: keep-all; padding: 2px 4px;
+    }
+    .mode-badge { font-size: 9.5px; padding: 3px 6px; }
+    #toolbar { gap: 4px; padding: 3px 4px; }
+    .chip { height: 28px; padding: 0 6px; font-size: 10px; }
+    .icon-btn { width: 29px; height: 29px; font-size: 13.5px; }
+    .round-label { font-size: 9px; letter-spacing: .08em; }
+    .pbadge { font-size: 11px; padding: 2px 6px; }
+    .dot { width: 11px; height: 11px; }
+    .combo-badge { font-size: 10px; padding: 1px 7px; min-height: 18px; }
+    .combo-badge b { font-size: 13px; }
+    .gauge { padding: 5px 8px 6px; border-radius: 12px; }
+    .g-name { font-size: 9.5px; }
+    .g-status { font-size: 11px; }
+    .pad-btn { min-width: 52px; min-height: 50px; font-size: 11px; padding: 3px 6px; }
+    .zone-tag { font-size: 10px; padding: 2px 8px; }
+    .countdown.round { font-size: clamp(36px, 11vw, 64px); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    #bgfx span, #bgfx::after, .brand-emoji { animation: none; }
+  }
+</style>
+</head>
+<body>
+<div id="app" data-state="start">
+  <div id="bgfx" aria-hidden="true"><span></span><span></span><span></span></div>
+
+  <div id="stage">
+    <video id="cam" playsinline muted autoplay aria-hidden="true"></video>
+    <div id="vignette" aria-hidden="true"></div>
+    <canvas id="game" aria-label="2인 모션 권투 게임 화면"></canvas>
+  </div>
+
+  <!-- ============ HUD ============ -->
+  <header id="hud" class="hud" hidden>
+    <div class="hp-block p1" id="hp-p1">
+      <div class="hp-top">
+        <span class="pbadge">P1</span>
+        <span class="dots" id="dots-p1" aria-live="polite"></span>
+        <strong class="hp-num" id="hp-num-p1">100</strong>
+      </div>
+      <div class="hp-bar"><i class="hp-ghost" id="hp-ghost-p1"></i><i class="hp-fill" id="hp-fill-p1"></i></div>
+      <div class="combo-badge" id="combo-p1"><span>🔥</span><b id="combo-num-p1">2</b> COMBO</div>
+    </div>
+    <div class="round-center">
+      <div class="round-label" id="round-label">ROUND 1 / 3</div>
+      <div class="time-row"><strong id="timer">60</strong><span>초</span></div>
+      <div class="time-bar"><i id="time-fill"></i></div>
+    </div>
+    <div class="hp-block p2" id="hp-p2">
+      <div class="hp-top">
+        <span class="pbadge">P2</span>
+        <span class="dots" id="dots-p2" aria-live="polite"></span>
+        <strong class="hp-num" id="hp-num-p2">100</strong>
+      </div>
+      <div class="hp-bar"><i class="hp-ghost" id="hp-ghost-p2"></i><i class="hp-fill" id="hp-fill-p2"></i></div>
+      <div class="combo-badge" id="combo-p2"><span>🔥</span><b id="combo-num-p2">2</b> COMBO</div>
+    </div>
+  </header>
+
+  <!-- Floating toolbar -->
+  <div id="toolbar" hidden>
+    <span id="mode-badge" class="mode-badge">📷 카메라 모션 · 2인 대전</span>
+    <button id="btn-sens" class="chip" type="button" aria-label="모션 감도 바꾸기">🎚 감도 <b id="sens-label">보통</b></button>
+    <button id="btn-mute" class="icon-btn" type="button" aria-label="음소거" aria-pressed="false">🔊</button>
+    <button id="btn-full" class="icon-btn" type="button" aria-label="전체화면">⛶</button>
+    <button id="btn-pause" class="icon-btn" type="button" aria-label="일시정지">⏸</button>
+  </div>
+
+  <!-- In-round camera rotation / mirror bar -->
+  <div id="cam-adjust" hidden>
+    <button id="btn-rot" class="cam-btn" type="button" aria-label="카메라 화면 회전">↻ <b id="rot-label">0°</b></button>
+    <button id="btn-mirror" class="cam-btn on" type="button" aria-label="좌우 반전" aria-pressed="true">🪞 좌우 반전</button>
+  </div>
+
+  <!-- Zone tags -->
+  <div id="zone-tags" hidden>
+    <span class="zone-tag p1" id="zone-tag-p1">P1 구역 · 왼쪽</span>
+    <span class="zone-tag p2" id="zone-tag-p2">P2 구역 · 오른쪽</span>
+  </div>
+
+  <!-- Motion gauges -->
+  <div id="gauges" hidden>
+    <div class="gauge p1" id="gauge-p1">
+      <div class="g-head"><span class="g-name" id="g-name-p1">P1 모션</span><span class="g-status" id="g-status-p1">준비됨 ✅</span></div>
+      <div class="g-bar"><i class="g-fill" id="g-fill-p1"></i><b class="g-mark jab" id="g-jab-p1" style="left:34%"></b><b class="g-mark hook" id="g-hook-p1" style="left:80%"></b></div>
+    </div>
+    <div class="gauge p2" id="gauge-p2">
+      <div class="g-head"><span class="g-name" id="g-name-p2">P2 모션</span><span class="g-status" id="g-status-p2">준비됨 ✅</span></div>
+      <div class="g-bar"><i class="g-fill" id="g-fill-p2"></i><b class="g-mark jab" id="g-jab-p2" style="left:34%"></b><b class="g-mark hook" id="g-hook-p2" style="left:80%"></b></div>
+    </div>
+  </div>
+
+  <!-- Touch pads (touch / keyboard mode) -->
+  <div id="touch-pads" hidden>
+    <div class="pad p1" id="pad-p1">
+      <button class="pad-btn" type="button" data-p="0" data-act="jab">👊 잽<kbd>A</kbd></button>
+      <button class="pad-btn" type="button" data-p="0" data-act="hook">💥 훅<kbd>S</kbd></button>
+      <button class="pad-btn" type="button" data-p="0" data-act="guard">🛡 가드<kbd>D</kbd></button>
+    </div>
+    <div class="pad p2" id="pad-p2">
+      <button class="pad-btn" type="button" data-p="1" data-act="jab">👊 잽<kbd>J</kbd></button>
+      <button class="pad-btn" type="button" data-p="1" data-act="hook">💥 훅<kbd>K</kbd></button>
+      <button class="pad-btn" type="button" data-p="1" data-act="guard">🛡 가드<kbd>L</kbd></button>
+    </div>
+  </div>
+
+  <!-- Round banner -->
+  <div id="round-banner" class="round-banner" hidden>
+    <div class="rb-main" id="rb-main">P1 라운드 승!</div>
+    <div class="rb-sub" id="rb-sub">K.O.</div>
+  </div>
+
+  <!-- ============ Start screen ============ -->
+  <section id="screen-start" class="screen" aria-label="2P 모션 권투 시작 설정">
+    <div class="panel start-panel">
+      <button id="btn-mute-start" class="icon-btn panel-mute" type="button" aria-label="음소거" aria-pressed="false">🔊</button>
+      <div class="start-hero">
+        <div class="brand">
+          <span class="brand-emoji" aria-hidden="true">🥊</span>
+          <div>
+            <p class="eyebrow">MOTION BOXING 2P</p>
+            <h1>2P 모션 권투</h1>
+          </div>
+        </div>
+        <p class="tagline">TV 앞에 둘이 서서<br><b class="c1">왼쪽 P1</b> · <b class="c2">오른쪽 P2</b> 주먹으로 대결!</p>
+        <div class="hero-chips" aria-hidden="true">
+          <span>⬆ 위쪽 스윙 = 잽 👊</span><span>💥 큰 스윙 = 훅</span><span>🛡 가운데 아래 = 가드</span>
+        </div>
+        <p class="hero-note">화면을 반으로 나눠 <b>왼쪽 절반은 P1</b>, <b>오른쪽 절반은 P2</b>를 따로 인식해요. 카메라가 없으면 <b>터치·키보드</b>로도 대전!</p>
+      </div>
+
+      <div class="start-controls">
+        <div class="setting">
+          <div class="setting-head"><span class="setting-label">대전 방식</span><span class="setting-hint">혼자면 AI 복서와 대결</span></div>
+          <div class="segmented" id="versus-options" role="group" aria-label="대전 방식 선택">
+            <button type="button" data-versus="2p" class="active" aria-pressed="true">👥 2인 대전</button>
+            <button type="button" data-versus="ai" aria-pressed="false">🤖 1인 vs AI</button>
+          </div>
+        </div>
+        <div class="setting">
+          <div class="setting-head"><span class="setting-label">조작 방법</span><span class="setting-hint">카메라 모션 또는 터치·키보드</span></div>
+          <div class="segmented" id="input-options" role="group" aria-label="조작 방법 선택">
+            <button type="button" data-input="camera" class="active" aria-pressed="true">📷 카메라 모션</button>
+            <button type="button" data-input="touch" aria-pressed="false">👆 터치·키보드</button>
+          </div>
+        </div>
+        <div class="setting two-col">
+          <div>
+            <div class="setting-head"><span class="setting-label">라운드</span></div>
+            <div class="segmented" id="rounds-options" role="group" aria-label="라운드 방식 선택">
+              <button type="button" data-rounds="1" aria-pressed="false">1라운드</button>
+              <button type="button" data-rounds="3" class="active" aria-pressed="true">3판 2선승</button>
+            </div>
+          </div>
+          <div>
+            <div class="setting-head"><span class="setting-label">라운드 시간</span></div>
+            <div class="segmented" id="time-options" role="group" aria-label="라운드 시간 선택">
+              <button type="button" data-time="45" aria-pressed="false">45초</button>
+              <button type="button" data-time="60" class="active" aria-pressed="true">60초</button>
+            </div>
+          </div>
+        </div>
+        <div class="setting">
+          <div class="setting-head"><span class="setting-label">모션 감도</span><span class="setting-hint">어두운 방·밝은 방에 맞춰 조절</span></div>
+          <div class="segmented" id="sens-options" role="group" aria-label="모션 감도 선택">
+            <button type="button" data-sens="low" aria-pressed="false">낮음</button>
+            <button type="button" data-sens="normal" class="active" aria-pressed="true">보통</button>
+            <button type="button" data-sens="high" aria-pressed="false">높음</button>
+          </div>
+        </div>
+        <div class="setting">
+          <div class="setting-head"><span class="setting-label">카메라 화면</span><span class="setting-hint">영상이 돌아가 보이면 회전</span></div>
+          <div class="cam-adjust-row">
+            <button id="btn-rot-start" class="cam-btn" type="button" aria-label="카메라 화면 회전">↻ <b id="rot-label-start">0°</b></button>
+            <button id="btn-mirror-start" class="cam-btn on" type="button" aria-label="좌우 반전" aria-pressed="true">🪞 좌우 반전</button>
+          </div>
+        </div>
+        <div class="keys-hint">
+          <span class="kh p1"><b>P1</b> <kbd>A</kbd>잽 <kbd>S</kbd>훅 <kbd>D</kbd>가드 · 왼쪽 화면 탭</span>
+          <span class="kh p2"><b>P2</b> <kbd>J</kbd>잽 <kbd>K</kbd>훅 <kbd>L</kbd>가드 · 오른쪽 화면 탭</span>
+        </div>
+        <div class="actions">
+          <button id="btn-start" class="btn primary" type="button">🥊 경기 시작</button>
+        </div>
+        <div id="cam-error" class="notice error" role="alert" hidden></div>
+        <p class="privacy">🔒 카메라 영상은 <strong>기기 안에서만</strong> 분석되며 서버로 전송·저장되지 않아요.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ Pause overlay ============ -->
+  <section id="screen-pause" class="screen dim" aria-label="일시정지" hidden>
+    <div class="panel pause-panel">
+      <p class="eyebrow">PAUSED</p>
+      <h2>일시정지</h2>
+      <p class="pause-desc">잠시 쉬었다가 이어서 싸워요.</p>
+      <div class="setting" id="pause-cam-wrap">
+        <div class="setting-head"><span class="setting-label">카메라 화면</span><span class="setting-hint">영상이 돌아가 보이면 회전</span></div>
+        <div class="cam-adjust-row">
+          <button id="btn-rot-pause" class="cam-btn" type="button" aria-label="카메라 화면 회전">↻ <b id="rot-label-pause">0°</b></button>
+          <button id="btn-mirror-pause" class="cam-btn on" type="button" aria-label="좌우 반전" aria-pressed="true">🪞 좌우 반전</button>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="btn-resume" class="btn primary" type="button">▶ 계속하기</button>
+        <button id="btn-quit" class="btn ghost" type="button">⚙️ 설정으로</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ Match result screen ============ -->
+  <section id="screen-result" class="screen" aria-label="경기 결과" hidden>
+    <div class="panel result-panel">
+      <p class="eyebrow">MATCH RESULT</p>
+      <h2 id="result-title">🏆 P1 승리!</h2>
+      <p class="result-score" id="result-score">2 - 0 · 3판 2선승</p>
+      <div class="stats-table">
+        <div class="st-col p1">
+          <h3>P1</h3>
+          <p><span>명중</span><b id="st-hits-p1">0</b></p>
+          <p><span>최대 콤보</span><b id="st-combo-p1">0</b></p>
+          <p><span>가드 성공</span><b id="st-guard-p1">0</b></p>
+        </div>
+        <div class="st-col p2">
+          <h3>P2</h3>
+          <p><span>명중</span><b id="st-hits-p2">0</b></p>
+          <p><span>최대 콤보</span><b id="st-combo-p2">0</b></p>
+          <p><span>가드 성공</span><b id="st-guard-p2">0</b></p>
+        </div>
+      </div>
+      <div class="actions row">
+        <button id="btn-rematch" class="btn primary" type="button">🔁 바로 다시 하기</button>
+        <button id="btn-settings" class="btn ghost" type="button">⚙️ 설정으로 돌아가기</button>
+      </div>
+      <p class="result-mode" id="result-mode">📷 카메라 모션 · 2인 대전 · 3판 2선승</p>
+    </div>
+  </section>
+
+  <div id="countdown" class="countdown" aria-live="assertive" aria-atomic="true"></div>
+  <canvas id="motion" width="160" height="120" aria-hidden="true"></canvas>
+</div>
+
+<noscript>
+  <div style="position:fixed;inset:0;z-index:99;display:flex;align-items:center;justify-content:center;padding:24px;background:#06050f;color:#fff;text-align:center;font-family:sans-serif;">
+    이 게임을 하려면 브라우저에서 JavaScript를 켜 주세요.
+  </div>
+</noscript>
+
+<script>
+(function () {
+  'use strict';
+
+  /* =========================================================
+     DOM & constants
+     ========================================================= */
+  var $ = function (id) { return document.getElementById(id); };
+
+  var app = $('app');
+  var video = $('cam');
+  var hud = $('hud');
+  var toolbar = $('toolbar');
+  var camAdjust = $('cam-adjust');
+  var zoneTags = $('zone-tags');
+  var gaugesEl = $('gauges');
+  var touchPads = $('touch-pads');
+  var roundBanner = $('round-banner');
+  var gameCanvas = $('game');
+  var gctx = gameCanvas.getContext('2d');
+  var motionCanvas = $('motion');
+  var mctx = motionCanvas.getContext('2d', { willReadFrequently: true });
+
+  var MW = 160, MH = 120;
+  var PIX_TH = 16;
+  var FONT = '"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic","Segoe UI",sans-serif';
+  var TAU = Math.PI * 2;
+
+  var SETTINGS_KEY = 'motion_boxing2p_settings_v1';
+  var MUTE_KEY = 'motion_boxing2p_muted_v1';
+
+  /* Per-zone energy thresholds (smoothed energy units, 0..∞) */
+  var SENS = {
+    low:    { label: '낮음', jab: 2.4,  hook: 5.6 },
+    normal: { label: '보통', jab: 1.7,  hook: 4.2 },
+    high:   { label: '높음', jab: 1.15, hook: 3.0 }
+  };
+  var SENS_ORDER = ['low', 'normal', 'high'];
+
+  /* Camera zones in the 160x120 oriented analysis frame (8px center dead band) */
+  var ZONE_BOUNDS = [ { x0: 0, x1: 78 }, { x0: 82, x1: 160 } ];
+  var ZONE_W = 78;
+
+  var CAM_ROTS = [0, 90, 180, 270];
+
+  var MAX_HP = 100;
+  var JAB_DMG = 5, HOOK_DMG = 12;
+  var JAB_CD = 0.32, HOOK_CD = 0.70;       // seconds
+  var JAB_STUN = 0.16, HOOK_STUN = 0.34;   // seconds
+  var GUARD_MULT = 0.25;
+  var COMBO_WINDOW = 2400;                 // ms
+  var REARM_COOLDOWN_MS = 450;
+  var REARM_CALM_MS = 550;
+  var REARM_FORCE_MS = 1500;
+
+  var PAL = {
+    p1: '#2ff0ff', p1d: '#1a7dff', p2: '#ff8a3d', p2d: '#ff3d3d',
+    gold: '#ffd23f', green: '#5dffa8', cyan: '#6ed8ff', white: '#ffffff', red: '#ff3b5c'
+  };
+
+  /* =========================================================
+     Helpers
+     ========================================================= */
+  function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function easeOutCubic(x) { return 1 - Math.pow(1 - x, 3); }
+  function easeOutBack(x) { var c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); }
+  function rr(c, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.closePath();
+  }
+  function starPath(c, x, y, R, r, n) {
+    n = n || 5;
+    c.beginPath();
+    for (var i = 0; i < n * 2; i++) {
+      var a = (Math.PI * i) / n - Math.PI / 2;
+      var rad = i % 2 === 0 ? R : r;
+      c.lineTo(x + Math.cos(a) * rad, y + Math.sin(a) * rad);
+    }
+    c.closePath();
+  }
+  function readStore(key) { try { return window.localStorage.getItem(key); } catch (e) { return null; } }
+  function writeStore(key, val) { try { window.localStorage.setItem(key, val); } catch (e) {} }
+
+  /* =========================================================
+     State
+     ========================================================= */
+  var state = 'start';           // start | countdown | playing | paused | roundover | matchover
+  var mode = 'camera';           // camera | touch
+  var versus = '2p';             // 2p | ai
+  var maxRounds = 3;             // 1 | 3
+  var winsNeeded = 2;            // 1 | 2
+  var roundSeconds = 60;         // 45 | 60
+  var sensKey = 'normal';
+  var muted = false;
+  var camRot = 0;                // 0 | 90 | 180 | 270 (clockwise)
+  var camMirror = true;          // horizontal mirror in oriented frame
+
+  var roundNo = 1;
+  var wins = [0, 0];
+  var roundWinner = null;        // 0 | 1 | null (draw)
+  var roundReason = '';          // 'ko' | 'time'
+  var roundoverT = 0;
+  var roundPhase = 0;
+  var timeLeft = 60;
+  var elapsed = 0;
+  var countdownT = 0, countdownStep = -1, countdownStart = 0;
+
+  var stream = null;
+  var cameraRequesting = false;
+  var starting = false;
+
+  var W = 0, H = 0, DPR = 1;
+  var lastTs = 0;
+
+  var lastTimerTxt = -1, lastTimerPct = -1, lastLow = null;
+  var lastHpNum = ['', ''];
+  var lastComboShow = [false, false];
+  var lastComboNum = ['', ''];
+  var dotsBuiltFor = -1;
+  var gLastTxt = ['', ''];
+  var gLastCls = ['', ''];
+
+  var shakeMag = 0, shakeStart = -1e9, shakeUntil = -1e9;
+  var flashCol = '255,255,255', flashMax = 0, flashStart = -1e9, flashUntil = -1e9;
+
+  var bursts = [], rings = [], parts = [], floats = [];
+
+  /* Analysis buffers */
+  var PREV = new Float32Array(MW * MH);
+  var CURR = new Float32Array(MW * MH);
+  var hasPrev = false;
+
+  var ai = { nextAt: 0, guardCdUntil: 0 };
+
+  /* =========================================================
+     Players & zone detectors
+     ========================================================= */
+  function newPlayer(i) {
+    return {
+      i: i,
+      hp: MAX_HP, maxHp: MAX_HP, ghostHp: MAX_HP,
+      combo: 0, maxCombo: 0, comboExpireAt: 0,
+      hits: 0, attacks: 0, guardBlocks: 0, guarded: 0, jabHits: 0, hookHits: 0,
+      hitstunUntil: 0, attackCdUntil: 0, guardUntil: 0,
+      hitStart: -1e9, hitType: '', hitDur: 0.24,
+      punchStart: -1e9, punchType: 'jab', punchDur: 0.22,
+      ko: false, koStart: 0,
+      guardKey: false, pointerHold: null, lastTapAt: -1e9,
+      bobPhase: i * 1.7,
+      dir: i === 0 ? 1 : -1
+    };
+  }
+
+  function newZone(i) {
+    var b = ZONE_BOUNDS[i];
+    return {
+      i: i, x0: b.x0, x1: b.x1,
+      e: 0, eS: 0, prevES: 0, rise: 0, peak: 0, base: 0, needJ: SENS[sensKey].jab, needH: SENS[sensKey].hook,
+      cx: ZONE_W / 2, cy: MH / 2, cxS: ZONE_W / 2, cyS: MH / 2,
+      armed: false, cooldownUntil: 0, resetAt: 0, calmSince: 0, hiSince: 0,
+      guardHits: 0, guardUntil: 0,
+      lastAttackAt: -1e9, lastAttackType: '',
+      status: 'wait', statusText: '준비 중…',
+      lastTrigger: null
+    };
+  }
+
+  var players = [newPlayer(0), newPlayer(1)];
+  var zones = [newZone(0), newZone(1)];
+
+  /* =========================================================
+     Storage / settings
+     ========================================================= */
+  function loadPrefs() {
+    var raw = readStore(SETTINGS_KEY);
+    if (raw) {
+      try {
+        var o = JSON.parse(raw);
+        if (o) {
+          if (o.versus === '2p' || o.versus === 'ai') versus = o.versus;
+          if (o.input === 'camera' || o.input === 'touch') mode = o.input;
+          if (Number(o.rounds) === 1 || Number(o.rounds) === 3) maxRounds = Number(o.rounds);
+          if (Number(o.time) === 45 || Number(o.time) === 60) roundSeconds = Number(o.time);
+          if (o.sens && SENS[o.sens]) sensKey = o.sens;
+          if (CAM_ROTS.indexOf(Number(o.camRot)) >= 0) camRot = Number(o.camRot);
+          if (typeof o.camMirror === 'boolean') camMirror = o.camMirror;
+        }
+      } catch (e) {}
+    }
+    winsNeeded = maxRounds === 1 ? 1 : 2;
+    muted = readStore(MUTE_KEY) === '1';
+  }
+  function saveSettings() {
+    writeStore(SETTINGS_KEY, JSON.stringify({
+      versus: versus, input: mode, rounds: maxRounds, time: roundSeconds,
+      sens: sensKey, camRot: camRot, camMirror: camMirror
+    }));
+  }
+  function saveMute() { writeStore(MUTE_KEY, muted ? '1' : '0'); }
+
+  /* =========================================================
+     Audio (Web Audio, no external files)
+     ========================================================= */
+  var audioCtx = null, masterGain = null, noiseBuf = null;
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      try {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        audioCtx = new AC();
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = muted ? 0 : 0.9;
+        masterGain.connect(audioCtx.destination);
+      } catch (e) { audioCtx = null; }
+    }
+    if (audioCtx && audioCtx.state === 'suspended') { audioCtx.resume().catch(function () {}); }
+  }
+  function canPlay() { return !muted && !!audioCtx && audioCtx.state !== 'closed'; }
+
+  function tone(freq, start, dur, type, peak, endFreq) {
+    if (!canPlay()) return;
+    try {
+      var t0 = audioCtx.currentTime + (start || 0);
+      var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = type || 'sine';
+      o.frequency.setValueAtTime(freq, t0);
+      if (endFreq) o.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), t0 + dur);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.001, peak), t0 + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g); g.connect(masterGain);
+      o.start(t0); o.stop(t0 + dur + 0.03);
+    } catch (e) {}
+  }
+  function noise(start, dur, filterType, freq, q, peak) {
+    if (!canPlay()) return;
+    try {
+      if (!noiseBuf) {
+        noiseBuf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * 1.2), audioCtx.sampleRate);
+        var d = noiseBuf.getChannelData(0);
+        for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      }
+      var t0 = audioCtx.currentTime + (start || 0);
+      var src = audioCtx.createBufferSource(); src.buffer = noiseBuf;
+      var f = audioCtx.createBiquadFilter(); f.type = filterType || 'lowpass'; f.frequency.value = freq || 800; f.Q.value = q || 0.7;
+      var g = audioCtx.createGain();
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.001, peak), t0 + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      src.connect(f); f.connect(g); g.connect(masterGain);
+      src.start(t0); src.stop(t0 + dur + 0.03);
+    } catch (e) {}
+  }
+
+  var sfx = {
+    beep: function (freq, dur) { tone(freq || 660, 0, dur || 0.08, 'square', 0.11, null); },
+    fight: function () {
+      [523, 659, 784, 1046].forEach(function (f, i) { tone(f, i * 0.06, 0.22, 'sawtooth', 0.14, null); });
+      noise(0, 0.5, 'bandpass', 1200, 0.8, 0.10);
+    },
+    bell: function () {
+      [0, 0.42].forEach(function (off) {
+        [1318.5, 1661.2, 2637].forEach(function (f, i) {
+          tone(f, off + i * 0.012, 0.85, 'sine', 0.13 - i * 0.03, null);
+          tone(f, off + i * 0.012, 0.5, 'triangle', 0.06, null);
+        });
+      });
+    },
+    swing: function (heavy) { noise(0, heavy ? 0.17 : 0.09, 'bandpass', heavy ? 480 : 900, 1.2, heavy ? 0.10 : 0.05); },
+    hit: function (heavy) {
+      if (heavy) {
+        tone(150, 0, 0.24, 'sine', 0.5, 46);
+        tone(90, 0, 0.32, 'triangle', 0.32, 40);
+        noise(0, 0.13, 'lowpass', 1800, 0.7, 0.34);
+        tone(1400, 0, 0.06, 'square', 0.05, 900);
+      } else {
+        tone(210, 0, 0.1, 'sine', 0.34, 80);
+        noise(0, 0.05, 'lowpass', 2200, 0.7, 0.18);
+      }
+    },
+    guard: function () { tone(110, 0, 0.12, 'triangle', 0.26, 70); noise(0, 0.07, 'lowpass', 500, 0.7, 0.15); },
+    ko: function () {
+      tone(70, 0, 1.1, 'sine', 0.55, 28);
+      noise(0.05, 1.3, 'bandpass', 950, 0.6, 0.13);
+      [392, 523, 659, 784].forEach(function (f, i) { tone(f, 0.1 + i * 0.08, 0.5, 'triangle', 0.11, null); });
+    },
+    win: function (hasWinner) {
+      if (hasWinner) { [523, 659, 784, 1046, 1318].forEach(function (f, i) { tone(f, i * 0.09, 0.36, 'triangle', 0.15, null); }); }
+      else { [392, 440, 523].forEach(function (f, i) { tone(f, i * 0.1, 0.3, 'triangle', 0.11, null); }); }
+    }
+  };
+
+  function syncMuteUI() {
+    var btns = [$('btn-mute'), $('btn-mute-start')];
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].textContent = muted ? '🔇' : '🔊';
+      btns[i].setAttribute('aria-pressed', muted ? 'true' : 'false');
+      btns[i].classList.toggle('muted', muted);
+    }
+    if (masterGain) masterGain.gain.value = muted ? 0 : 0.9;
+  }
+  function setMuted(v) { muted = !!v; saveMute(); syncMuteUI(); }
+
+  /* =========================================================
+     Layout / canvas sizing
+     ========================================================= */
+  function resize() {
+    W = Math.max(1, window.innerWidth);
+    H = Math.max(1, window.innerHeight);
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    gameCanvas.width = Math.max(1, Math.round(W * DPR));
+    gameCanvas.height = Math.max(1, Math.round(H * DPR));
+    gctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    applyCamView(false);
+    positionFloaters();
+  }
+
+  function computeScene() {
+    var portrait = H > W * 1.05;
+    var cx = W / 2;
+    var bh, floorY, ringHalf, off;
+    if (portrait) {
+      bh = clamp(Math.min(W, H) * 0.34, 120, 220);
+      ringHalf = Math.min(W * 0.46, H * 0.22);
+      floorY = Math.round(H * 0.62);
+      off = ringHalf * 0.40;
+    } else {
+      bh = clamp(Math.min(W, H) * 0.27, 112, 208);
+      ringHalf = Math.min(W * 0.36, H * 0.60);
+      floorY = Math.round(H * 0.735);
+      off = ringHalf * 0.335;
+    }
+    return {
+      portrait: portrait, cx: cx, bh: bh, floorY: floorY, ringHalf: ringHalf, off: off,
+      p1x: cx - off, p2x: cx + off,
+      postTop: floorY - bh * 1.30,
+      frontY: floorY + ringHalf * 0.15,
+      S: bh / 194
+    };
+  }
+  function applyPlayerPositions(sc) {
+    players[0].x = sc.p1x; players[1].x = sc.p2x;
+  }
+
+  /* =========================================================
+     Camera view transform (rotation 0/90/180/270 + mirror)
+     The preview <video> and the analysis canvas share the same
+     rotate-then-mirror transform in the oriented frame.
+     ========================================================= */
+  function camSwap() { return camRot === 90 || camRot === 270; }
+
+  function applyCamView(reset) {
+    var swap = camSwap();
+    video.style.width = (swap ? H : W) + 'px';
+    video.style.height = (swap ? W : H) + 'px';
+    video.style.transform = 'translate(-50%, -50%) scaleX(' + (camMirror ? -1 : 1) + ') rotate(' + camRot + 'deg)';
+    if (reset !== false) resetDetectors(performance.now());
+    syncCamUI();
+  }
+
+  function syncCamUI() {
+    var lbl = camRot + '°';
+    var ids = ['rot-label', 'rot-label-start', 'rot-label-pause'];
+    for (var i = 0; i < ids.length; i++) { var el = $(ids[i]); if (el) el.textContent = lbl; }
+    var next = CAM_ROTS[(CAM_ROTS.indexOf(camRot) + 1) % CAM_ROTS.length];
+    var rotBtns = [$('btn-rot'), $('btn-rot-start'), $('btn-rot-pause')];
+    for (var r = 0; r < rotBtns.length; r++) {
+      if (!rotBtns[r]) continue;
+      rotBtns[r].classList.toggle('on', camRot !== 0);
+      rotBtns[r].setAttribute('aria-label', '카메라 화면 회전 — 현재 ' + lbl + ', 누르면 ' + next + '°');
+    }
+    var mirBtns = [$('btn-mirror'), $('btn-mirror-start'), $('btn-mirror-pause')];
+    for (var m = 0; m < mirBtns.length; m++) {
+      if (!mirBtns[m]) continue;
+      mirBtns[m].classList.toggle('on', camMirror);
+      mirBtns[m].setAttribute('aria-pressed', camMirror ? 'true' : 'false');
+    }
+  }
+
+  function rotateCameraView() {
+    camRot = (camRot + 90) % 360;
+    applyCamView(true);
+    saveSettings();
+  }
+  function toggleCameraMirror() {
+    camMirror = !camMirror;
+    applyCamView(true);
+    saveSettings();
+  }
+
+  // Draw the raw video into the analysis canvas using the same
+  // rotate-then-mirror order as the CSS preview transform.
+  function drawCameraFrame(ctx, cw, ch) {
+    var swap = camSwap();
+    ctx.save();
+    try {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, cw, ch);
+      ctx.translate(cw / 2, ch / 2);
+      if (camMirror) ctx.scale(-1, 1);
+      if (camRot) ctx.rotate(camRot * Math.PI / 180);
+      var dw = swap ? ch : cw;
+      var dh = swap ? cw : ch;
+      ctx.drawImage(video, -dw / 2, -dh / 2, dw, dh);
+    } finally {
+      ctx.restore();
+    }
+  }
+
+  /* =========================================================
+     Zone detector reset (rotation / mirror / round start / resume)
+     ========================================================= */
+  function resetDetectors(now) {
+    hasPrev = false;
+    var cfg = SENS[sensKey];
+    for (var i = 0; i < 2; i++) {
+      var z = zones[i];
+      z.e = 0; z.eS = 0; z.prevES = 0; z.rise = 0; z.peak = 0; z.base = 0;
+      z.needJ = cfg.jab; z.needH = cfg.hook;
+      z.cx = ZONE_W / 2; z.cy = MH / 2; z.cxS = ZONE_W / 2; z.cyS = MH / 2;
+      z.armed = false;
+      z.cooldownUntil = now + REARM_COOLDOWN_MS;
+      z.resetAt = now;
+      z.calmSince = 0; z.hiSince = 0;
+      z.guardHits = 0; z.guardUntil = 0;
+      z.lastAttackAt = -1e9; z.lastAttackType = '';
+      z.lastTrigger = null;
+      z.status = 'wait'; z.statusText = '준비 중…';
+      players[i].guardUntil = 0;
+      players[i].attackCdUntil = Math.max(players[i].attackCdUntil, now + REARM_COOLDOWN_MS);
+    }
+  }
+
+  /* =========================================================
+     Effects
+     ========================================================= */
+  function addBurst(x, y, color, kind, size) {
+    var dur = kind === 'hook' ? 560 : (kind === 'guard' ? 340 : 340);
+    bursts.push({ x: x, y: y, color: color, kind: kind || 'jab', size: size || 1, t0: performance.now(), dur: dur });
+  }
+  function addRing(x, y, color, r0, r1, dur, lw) {
+    rings.push({ x: x, y: y, color: color, r0: r0 || 10, r1: r1 || 70, t0: performance.now(), dur: (dur || 0.36) * 1000, lw: lw || 4 });
+  }
+  function addParts(x, y, n, colors, speed) {
+    var now = performance.now();
+    for (var i = 0; i < n; i++) {
+      var a = Math.random() * TAU, sp = (0.35 + Math.random() * 0.9) * (speed || 320);
+      parts.push({
+        x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40,
+        color: colors[(Math.random() * colors.length) | 0],
+        size: 2 + Math.random() * 3.2, t0: now, dur: 380 + Math.random() * 320
+      });
+    }
+  }
+  function addFloat(x, y, text, color, size, dur) {
+    floats.push({ x: x, y: y, text: text, color: color || '#fff', size: size || 22, t0: performance.now(), dur: (dur || 0.85) * 1000 });
+  }
+  function shake(mag, dur) {
+    var now = performance.now();
+    shakeMag = Math.max(shakeMag, mag);
+    shakeStart = now;
+    shakeUntil = Math.max(shakeUntil, now + dur * 1000);
+  }
+  function flash(col, a, dur) {
+    var now = performance.now();
+    flashCol = col; flashMax = a; flashStart = now; flashUntil = now + (dur || 0.18) * 1000;
+  }
+  function clearEffects() { bursts = []; rings = []; parts = []; floats = []; shakeMag = 0; shakeUntil = -1e9; flashUntil = -1e9; }
+
+  /* =========================================================
+     Combat actions
+     ========================================================= */
+  function teamColor(i) { return i === 0 ? PAL.p1 : PAL.p2; }
+
+  function doAttack(idx, type, source) {
+    if (state !== 'playing') return false;
+    var now = performance.now();
+    var p = players[idx], o = players[1 - idx];
+    if (now < p.attackCdUntil || now < p.hitstunUntil) return false;
+    var isHook = type === 'hook';
+    p.attacks++;
+    p.attackCdUntil = now + (isHook ? HOOK_CD : JAB_CD) * 1000;
+    p.punchStart = now; p.punchType = type; p.punchDur = isHook ? 0.34 : 0.22;
+    p.guardUntil = 0;
+    sfx.swing(isHook);
+
+    // AI flash-guard reaction (only when human attacks the AI)
+    if (versus === 'ai' && idx === 0 && now >= ai.guardCdUntil && now >= o.guardUntil && Math.random() < 0.18) {
+      o.guardUntil = now + 320;
+      ai.guardCdUntil = now + 1400;
+    }
+
+    var sc = computeScene(); applyPlayerPositions(sc);
+    var dirTo = o.x > p.x ? 1 : -1;
+    var ix = o.x - dirTo * sc.bh * 0.30;
+    var iy = sc.floorY - sc.bh * 0.74;
+    var guarding = now < o.guardUntil;
+
+    if (guarding) {
+      var blocked = Math.max(1, Math.round((isHook ? HOOK_DMG : JAB_DMG) * GUARD_MULT));
+      o.hp = Math.max(0, o.hp - blocked);
+      o.hitStart = now; o.hitType = 'guard'; o.hitDur = 0.22;
+      o.guardBlocks++;
+      p.guarded++;
+      addFloat(ix, iy - 14, '가드!', '#8fe8ff', 24, 0.7);
+      addBurst(ix, iy, '#6ed8ff', 'guard', 1);
+      addRing(ix, iy, '#6ed8ff', 14, 48, 0.3, 3);
+      shake(4, 0.12);
+      sfx.guard();
+      if (o.hp <= 0) onKO(idx);
+    } else {
+      var comboNow = p.combo + 1;
+      var mul = 1 + Math.min(comboNow - 1, 5) * 0.05;
+      var dmg = Math.round((isHook ? HOOK_DMG : JAB_DMG) * mul);
+      p.combo = comboNow;
+      if (comboNow > p.maxCombo) p.maxCombo = comboNow;
+      p.comboExpireAt = now + COMBO_WINDOW;
+      p.hits++;
+      if (isHook) p.hookHits++; else p.jabHits++;
+      o.hp = Math.max(0, o.hp - dmg);
+      o.combo = 0; o.comboExpireAt = 0;
+      o.hitStart = now; o.hitType = type; o.hitDur = isHook ? 0.42 : 0.24;
+      o.hitstunUntil = now + (isHook ? HOOK_STUN : JAB_STUN) * 1000;
+
+      addBurst(ix, iy, isHook ? PAL.gold : teamColor(idx), isHook ? 'hook' : 'jab', isHook ? 1 : 0.9);
+      if (isHook) {
+        addParts(ix, iy, 16, ['#ffd23f', '#ff8a3d', '#ffffff', teamColor(idx)], 380);
+        addRing(ix, iy, '#ffd23f', 10, 110, 0.42, 6);
+        addRing(ix, iy, '#ffffff', 6, 60, 0.26, 3);
+        shake(13, 0.3);
+        flash('255,240,200', 0.20, 0.16);
+      } else {
+        addParts(ix, iy, 6, [teamColor(idx), '#ffffff'], 240);
+        addRing(ix, iy, teamColor(idx), 8, 46, 0.24, 3);
+        shake(4, 0.11);
+      }
+      addFloat(ix, iy - 16, '-' + dmg, isHook ? '#ffd23f' : '#ffffff', isHook ? 32 : 23, 0.8);
+      if (comboNow >= 2) {
+        addFloat(p.x - dirTo * 12, sc.floorY - sc.bh * 1.22 - (comboNow % 3) * 20 * sc.S, 'x' + comboNow + ' COMBO!', '#ffd23f', 18 + Math.min(comboNow, 6) * 2.2, 0.9);
+        pulseCombo(idx);
+      }
+      sfx.hit(isHook);
+      if (o.hp <= 0) onKO(idx);
+    }
+    updateHUD(now, true);
+    updateDots();
+    return true;
+  }
+
+  function pulseCombo(i) {
+    if (i === 0) { var el = $('combo-p1'); el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
+    else { var e2 = $('combo-p2'); e2.classList.remove('pop'); void e2.offsetWidth; e2.classList.add('pop'); }
+  }
+
+  /* =========================================================
+     Round / match flow
+     ========================================================= */
+  function setCountdownEl(text, cls) {
+    var el = $('countdown');
+    el.className = 'countdown show' + (cls ? ' ' + cls : '');
+    el.innerHTML = '';
+    var span = document.createElement('span');
+    span.textContent = text;
+    el.appendChild(span);
+  }
+  function hideCountdown() {
+    var el = $('countdown');
+    el.className = 'countdown';
+    el.innerHTML = '';
+  }
+  function showRoundBanner() {
+    var main = $('rb-main'), sub = $('rb-sub');
+    main.className = 'rb-main';
+    if (roundWinner === null) {
+      main.textContent = '🤝 무승부!';
+      sub.textContent = '이번 라운드는 비겼어요';
+    } else {
+      main.textContent = '🏆 P' + (roundWinner + 1) + ' 라운드 승!';
+      main.classList.add(roundWinner === 0 ? 'p1' : 'p2');
+      var w = players[roundWinner], l = players[1 - roundWinner];
+      if (roundReason === 'ko') sub.textContent = 'K.O. 승리 · 남은 HP ' + Math.max(0, Math.ceil(w.hp));
+      else sub.textContent = '판정승 · HP ' + Math.max(0, Math.ceil(w.hp)) + ' : ' + Math.max(0, Math.ceil(l.hp));
+    }
+    roundBanner.hidden = false;
+    roundBanner.style.animation = 'none';
+    void roundBanner.offsetWidth;
+    roundBanner.style.animation = '';
+  }
+  function hideRoundBanner() { roundBanner.hidden = true; }
+
+  function resetMatch() {
+    roundNo = 1;
+    wins = [0, 0];
+    roundWinner = null; roundReason = '';
+    roundoverT = 0; roundPhase = 0;
+    for (var i = 0; i < 2; i++) {
+      var p = players[i];
+      p.hits = 0; p.attacks = 0; p.guardBlocks = 0; p.guarded = 0; p.jabHits = 0; p.hookHits = 0; p.maxCombo = 0;
+    }
+    dotsBuiltFor = -1;
+  }
+
+  function resetPlayerForRound(p, now) {
+    p.hp = MAX_HP; p.ghostHp = MAX_HP;
+    p.combo = 0; p.comboExpireAt = 0;
+    p.hitstunUntil = 0; p.attackCdUntil = now + REARM_COOLDOWN_MS; p.guardUntil = 0;
+    p.hitStart = -1e9; p.hitType = ''; p.punchStart = -1e9;
+    p.ko = false; p.koStart = 0;
+    p.guardKey = false; p.pointerHold = null; p.lastTapAt = -1e9;
+  }
+
+  function startRound() {
+    var now = performance.now();
+    clearEffects();
+    hideRoundBanner();
+    hideCountdown();
+    roundWinner = null; roundReason = '';
+    roundoverT = 0; roundPhase = 0;
+    timeLeft = roundSeconds; elapsed = 0;
+    countdownT = 0; countdownStep = 0; countdownStart = performance.now();
+    setCountdownEl('ROUND ' + roundNo, 'round');
+    sfx.beep(440, 0.08);
+    for (var i = 0; i < 2; i++) resetPlayerForRound(players[i], now);
+    resetDetectors(now);
+    ai.nextAt = now + 900; ai.guardCdUntil = 0;
+    lastTimerTxt = -1; lastTimerPct = -1; lastLow = null;
+    lastHpNum = ['', '']; lastComboShow = [false, false]; lastComboNum = ['', ''];
+    state = 'countdown';
+    syncPanels();
+    updateHUD(now, true);
+  }
+
+  function updateCountdown() {
+    countdownT = (performance.now() - countdownStart) / 1000;
+    var stepDur = 0.7;
+    var step = Math.floor(countdownT / stepDur);
+    if (step !== countdownStep) {
+      countdownStep = step;
+      if (step === 0) { setCountdownEl('ROUND ' + roundNo, 'round'); sfx.beep(440, 0.08); }
+      else if (step === 1) { setCountdownEl('3', ''); sfx.beep(520, 0.1); }
+      else if (step === 2) { setCountdownEl('2', ''); sfx.beep(520, 0.1); }
+      else if (step === 3) { setCountdownEl('1', ''); sfx.beep(520, 0.1); }
+      else if (step === 4) { setCountdownEl('FIGHT!', 'fight'); sfx.fight(); }
+      else { beginPlaying(); }
+    }
+  }
+
+  function beginPlaying() {
+    hideCountdown();
+    state = 'playing';
+    elapsed = 0;
+    timeLeft = roundSeconds;
+    var now = performance.now();
+    for (var i = 0; i < 2; i++) players[i].attackCdUntil = Math.min(players[i].attackCdUntil, now + 80);
+    if (versus === 'ai') ai.nextAt = now + 700 + Math.random() * 400;
+    syncPanels();
+    updateHUD(now, true);
+  }
+
+  function onKO(winnerIdx) {
+    var now = performance.now();
+    state = 'roundover';
+    roundReason = 'ko';
+    roundWinner = winnerIdx;
+    roundoverT = 0; roundPhase = 0;
+    wins[winnerIdx]++;
+    var loser = players[1 - winnerIdx];
+    loser.ko = true; loser.koStart = now;
+    loser.hitstunUntil = 0; loser.guardUntil = 0; loser.punchStart = -1e9;
+    setCountdownEl('K.O.!', 'ko');
+    sfx.bell();
+    setTimeout(function () { sfx.ko(); }, 90);
+    shake(20, 0.55);
+    flash('255,255,255', 0.5, 0.3);
+    var sc = computeScene(); applyPlayerPositions(sc);
+    addBurst(loser.x, sc.floorY - sc.bh * 0.6, PAL.gold, 'hook', 1.5);
+    addParts(loser.x, sc.floorY - sc.bh * 0.6, 24, ['#ffd23f', '#ffffff', '#ff8a3d'], 420);
+    addRing(loser.x, sc.floorY - sc.bh * 0.6, '#ffd23f', 16, 170, 0.6, 7);
+    syncPanels();
+    updateHUD(now, true);
+    updateDots();
+  }
+
+  function timeUp() {
+    var now = performance.now();
+    state = 'roundover';
+    roundReason = 'time';
+    roundoverT = 0; roundPhase = 0;
+    var a = players[0].hp, b = players[1].hp;
+    roundWinner = a > b ? 0 : (b > a ? 1 : null);
+    if (roundWinner !== null) wins[roundWinner]++;
+    for (var i = 0; i < 2; i++) { players[i].guardUntil = 0; players[i].guardKey = false; }
+    setCountdownEl('TIME!', 'timeup');
+    sfx.bell();
+    syncPanels();
+    updateHUD(now, true);
+    updateDots();
+  }
+
+  function updateRoundover(dt, now) {
+    roundoverT += dt;
+    var t1 = roundReason === 'ko' ? 2.4 : 1.15;
+    var t2 = roundReason === 'ko' ? 3.9 : 2.65;
+    if (roundPhase === 0 && roundoverT >= t1) {
+      roundPhase = 1;
+      hideCountdown();
+      showRoundBanner();
+    } else if (roundPhase === 1 && roundoverT >= t2) {
+      roundPhase = 2;
+      hideRoundBanner();
+      afterRound();
+    }
+  }
+
+  function afterRound() {
+    if (wins[0] >= winsNeeded || wins[1] >= winsNeeded || roundNo >= maxRounds) { endMatch(); return; }
+    roundNo++;
+    startRound();
+  }
+
+  function endMatch() {
+    state = 'matchover';
+    var winner = wins[0] > wins[1] ? 0 : (wins[1] > wins[0] ? 1 : null);
+    $('result-title').textContent = winner === null ? '🤝 무승부!' : ('🏆 P' + (winner + 1) + ' 승리!');
+    var rs = maxRounds === 1
+      ? ('1라운드 ' + (roundWinner === null ? '무승부' : ('P' + (roundWinner + 1) + ' ' + (roundReason === 'ko' ? 'KO 승' : '판정승'))))
+      : (wins[0] + ' - ' + wins[1] + ' · ' + maxRounds + '판 2선승');
+    $('result-score').textContent = rs;
+    for (var i = 0; i < 2; i++) {
+      $('st-hits-p' + (i + 1)).textContent = String(players[i].hits);
+      $('st-combo-p' + (i + 1)).textContent = 'x' + players[i].maxCombo;
+      $('st-guard-p' + (i + 1)).textContent = String(players[i].guardBlocks);
+    }
+    $('result-mode').textContent = (mode === 'camera' ? '📷 카메라 모션' : '👆 터치·키보드') + ' · ' + (versus === 'ai' ? '1인 vs AI' : '2인 대전') + ' · ' + (maxRounds === 1 ? '1라운드' : '3판 2선승') + ' · ' + roundSeconds + '초';
+    hideRoundBanner(); hideCountdown();
+    stopStream();
+    syncPanels();
+    sfx.win(winner !== null);
+  }
+
+  /* =========================================================
+     Pause / quit / rematch / start
+     ========================================================= */
+  function showPause() {
+    state = 'paused';
+    for (var i = 0; i < 2; i++) { players[i].guardKey = false; players[i].pointerHold = null; }
+    syncPanels();
+  }
+  function togglePause() {
+    if (state === 'playing') showPause();
+    else if (state === 'paused') resumeGame();
+  }
+  function resumeGame() {
+    if (state !== 'paused') return;
+    state = 'playing';
+    resetDetectors(performance.now());
+    syncPanels();
+  }
+  function quitToStart() {
+    stopStream();
+    if (mode !== 'camera') stopStream();
+    clearEffects();
+    hideCountdown(); hideRoundBanner();
+    state = 'start';
+    syncPanels();
+    syncSettingsUI();
+  }
+  function rematch() {
+    hideRoundBanner(); hideCountdown();
+    resetMatch();
+    startMatch();
+  }
+
+  function stopStream() {
+    if (stream) {
+      try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+    }
+    stream = null;
+    try { video.pause(); } catch (e) {}
+    try { video.srcObject = null; } catch (e) {}
+    hasPrev = false;
+    app.classList.remove('camera-on');
+  }
+
+  function waitVideoReady(v, timeout) {
+    return new Promise(function (resolve) {
+      if (v.readyState >= 2 && v.videoWidth > 0) { resolve(true); return; }
+      var done = false;
+      function finish(ok) {
+        if (done) return; done = true;
+        v.removeEventListener('loadeddata', onReady);
+        clearTimeout(timer);
+        resolve(ok);
+      }
+      function onReady() { finish(true); }
+      v.addEventListener('loadeddata', onReady);
+      var timer = setTimeout(function () { finish(v.readyState >= 2); }, timeout);
+    });
+  }
+
+  function escapeHTML(s) {
+    return String(s).replace(/[&<>"']/g, function (ch) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]; });
+  }
+  function cameraErrorHTML(err) {
+    var n = (err && err.name) || '';
+    if (n === 'NotAllowedError' || n === 'SecurityError' || n === 'PermissionDeniedError') {
+      return '<b>카메라 권한이 거부됐어요.</b> 주소창 옆 카메라 아이콘에서 허용으로 바꾸거나, <b>👆 터치·키보드</b>를 선택해 주세요.';
+    }
+    if (n === 'NotFoundError' || n === 'DevicesNotFoundError' || n === 'OverconstrainedError') {
+      return '<b>사용할 수 있는 카메라를 찾지 못했어요.</b> <b>👆 터치·키보드</b>로 바로 즐길 수 있어요.';
+    }
+    if (n === 'NotReadableError' || n === 'TrackStartError' || n === 'AbortError') {
+      return '<b>카메라를 켜지 못했어요.</b> 다른 앱이 카메라를 쓰고 있다면 종료 후 다시 시도하거나 <b>터치·키보드</b>를 이용해 주세요.';
+    }
+    return '<b>카메라를 시작할 수 없어요.</b> 잠시 후 다시 시도하거나 <b>터치·키보드</b>로 즐겨 주세요.';
+  }
+  function hideCamError() { var el = $('cam-error'); el.hidden = true; el.innerHTML = ''; }
+  function showCamError(html) { var el = $('cam-error'); el.innerHTML = html; el.hidden = false; }
+
+  function setStartBusy(busy) {
+    var b = $('btn-start');
+    b.disabled = busy;
+    b.textContent = busy ? '📷 카메라 준비 중…' : '🥊 경기 시작';
+  }
+
+  async function startMatch() {
+    if (starting || cameraRequesting) return;
+    ensureAudio();
+    hideCamError();
+    if (mode === 'camera') {
+      if (!window.isSecureContext) {
+        showCamError('<b>보안 연결(HTTPS)이 아니어서 카메라를 쓸 수 없어요.</b> HTTPS 주소로 열거나 <b>👆 터치·키보드</b>를 선택해 주세요.');
+        return;
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showCamError('<b>이 브라우저에서는 카메라 기능을 지원하지 않아요.</b> 최신 크롬·삼성 인터넷에서 열거나 <b>👆 터치·키보드</b>를 선택해 주세요.');
+        return;
+      }
+      cameraRequesting = true; starting = true;
+      setStartBusy(true);
+      try {
+        var s = null;
+        try {
+          s = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+            audio: false
+          });
+        } catch (err) {
+          if (err && (err.name === 'OverconstrainedError' || err.name === 'ConstraintNotSatisfiedError')) {
+            s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+          } else { throw err; }
+        }
+        if (stream) stopStream();
+        stream = s;
+        video.srcObject = s;
+        try { await video.play(); } catch (e) {}
+        await waitVideoReady(video, 3000);
+        cameraRequesting = false; starting = false;
+        setStartBusy(false);
+        resetMatch();
+        startRound();
+      } catch (err) {
+        stopStream();
+        cameraRequesting = false; starting = false;
+        setStartBusy(false);
+        showCamError(cameraErrorHTML(err));
+      }
+    } else {
+      stopStream();
+      resetMatch();
+      startRound();
+    }
+  }
+
+  /* =========================================================
+     Camera motion analysis — 2 independent zones
+     ========================================================= */
+  function videoReady() { return video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0; }
+
+  function analyzeMotion(dt, now) {
+    if (mode !== 'camera' || !videoReady()) { hasPrev = false; return; }
+
+    try { drawCameraFrame(mctx, MW, MH); } catch (e) { hasPrev = false; return; }
+    var img;
+    try { img = mctx.getImageData(0, 0, MW, MH).data; } catch (e) { hasPrev = false; return; }
+
+    var i, p;
+    for (i = 0, p = 0; i < MW * MH; i++, p += 4) {
+      CURR[i] = img[p] * 0.299 + img[p + 1] * 0.587 + img[p + 2] * 0.114;
+    }
+    if (!hasPrev) { PREV.set(CURR); hasPrev = true; return; }
+
+    for (var zi = 0; zi < 2; zi++) {
+      var z = zones[zi];
+      var x0 = z.x0, x1 = z.x1;
+      var sum = 0, sx = 0, sy = 0, cnt = 0;
+      for (var y = 0; y < MH; y++) {
+        var row = y * MW;
+        for (var x = x0; x < x1; x++) {
+          var d = CURR[row + x] - PREV[row + x];
+          if (d < 0) d = -d;
+          if (d > PIX_TH) { sum += d; sx += (x - x0) * d; sy += y * d; cnt++; }
+        }
+      }
+      var e = sum / (ZONE_W * MH);
+      z.e = e; z.moved = cnt;
+      var prevES = z.eS;
+      z.eS = lerp(z.eS, e, 0.5);
+      z.rise = z.eS - prevES;
+      // short-window peak (decays ~4.5/s) so a big surge is still classified as a hook
+      // even when the smoothed energy dips while the attack cooldown expires.
+      z.peak = Math.max(z.eS, z.peak * Math.exp(-dt * 4.5));
+      if (sum > 0) {
+        z.cx = sx / sum; z.cy = sy / sum;
+        z.cxS = lerp(z.cxS, z.cx, 0.3);
+        z.cyS = lerp(z.cyS, z.cy, 0.3);
+      }
+      zoneLogic(zi, z, dt, now);
+    }
+    PREV.set(CURR);
+  }
+
+  function zoneLogic(zi, z, dt, now) {
+    var cfg = SENS[sensKey];
+    var THj = cfg.jab, THh = cfg.hook;
+    var p = players[zi];
+    var isHuman = !(versus === 'ai' && zi === 1);
+
+    // --- adaptive baseline
+    if (z.eS < THj * 0.7) {
+      z.base = lerp(z.base, z.eS, 0.035);
+      z.hiSince = 0;
+    } else {
+      if (!z.hiSince) z.hiSince = now;
+      if (now - z.hiSince > 700) z.base = lerp(z.base, z.eS, 0.02);
+    }
+    var needJ = Math.max(THj, z.base * 1.35 + THj * 0.25);
+    var needH = Math.max(THh, z.base * 1.6 + THh * 0.25);
+    z.needJ = needJ; z.needH = needH;
+
+    // --- re-arm gate after rotation/mirror/reset
+    if (!z.armed) {
+      if (now >= z.cooldownUntil) {
+        var calmTh = Math.max(needJ * 0.65, z.base * 1.2 + 0.35);
+        if (z.eS < calmTh) {
+          if (!z.calmSince) z.calmSince = now;
+          if (now - z.calmSince >= REARM_CALM_MS) z.armed = true;
+        } else {
+          z.calmSince = 0;
+        }
+        if (!z.armed && now - z.resetAt >= REARM_FORCE_MS) z.armed = true;
+      }
+    }
+
+    if (!isHuman) {
+      z.guardHits = 0; z.guardUntil = 0;
+      z.status = 'ai'; z.statusText = '🤖 AI 복서';
+      return;
+    }
+
+    var live = (state === 'countdown' || state === 'playing');
+
+    // --- guard: gentle, sustained motion in the centre/lower part of the zone
+    var guardMin = Math.max(THj * 0.55, z.base * 1.35 + 0.3);
+    var gcond = z.armed && z.eS >= guardMin && z.eS < needJ &&
+                z.cyS >= 48 && z.cyS <= 108 && z.cxS >= 12 && z.cxS <= 66;
+    if (gcond && live) z.guardHits = Math.min(16, z.guardHits + 1);
+    else z.guardHits = Math.max(0, z.guardHits - dt * 12);
+    if (z.guardHits >= 10 && live) {
+      z.guardUntil = now + 360;
+      if (state === 'playing') p.guardUntil = Math.max(p.guardUntil, z.guardUntil);
+    }
+
+    // --- attacks (upper swing = jab, big energy surge = hook)
+    if (state === 'playing' && z.armed && now >= p.attackCdUntil && now >= p.hitstunUntil) {
+      var wantHook = z.peak >= needH && z.eS >= needJ;
+      if (wantHook) {
+        if (doAttack(zi, 'hook', 'motion')) {
+          z.lastAttackAt = now; z.lastAttackType = 'hook'; z.guardHits = 0;
+          z.lastTrigger = { type: 'hook', eS: z.eS, peak: z.peak, base: z.base, needH: needH, cx: z.cxS, cy: z.cyS, at: now };
+        }
+      } else if (z.eS >= needJ && z.cyS <= 66) {
+        if (doAttack(zi, 'jab', 'motion')) {
+          z.lastAttackAt = now; z.lastAttackType = 'jab'; z.guardHits = 0;
+          z.lastTrigger = { type: 'jab', eS: z.eS, peak: z.peak, base: z.base, needJ: needJ, cx: z.cxS, cy: z.cyS, at: now };
+        }
+      }
+    }
+
+    // --- status for the gauge
+    var st, txt;
+    if (mode !== 'camera') { st = 'off'; txt = ''; }
+    else if (!z.armed) { st = 'wait'; txt = '준비 중…'; }
+    else if (now - z.lastAttackAt < 550) { st = 'attack'; txt = z.lastAttackType === 'hook' ? '훅! 💥' : '잽! 👊'; }
+    else if (now < z.guardUntil) { st = 'guard'; txt = '가드 중 🛡'; }
+    else if (z.eS > needJ * 0.8) { st = 'swing'; txt = '스윙 감지 중… 🔥'; }
+    else { st = 'ready'; txt = '준비됨 ✅'; }
+    z.status = st; z.statusText = txt;
+  }
+
+  /* =========================================================
+     Update
+     ========================================================= */
+  function updateAI(now) {
+    var p = players[1];
+    if (state !== 'playing') return;
+    if (now >= ai.nextAt && now >= p.attackCdUntil && now >= p.hitstunUntil) {
+      var r = Math.random();
+      if (r < 0.5) { doAttack(1, 'jab', 'ai'); }
+      else if (r < 0.78) { doAttack(1, 'hook', 'ai'); }
+      else {
+        p.guardUntil = now + 620 + Math.random() * 420;
+        addFloat(p.x, computeScene().floorY - computeScene().bh * 1.12, '🛡 가드', '#8fe8ff', 18, 0.6);
+      }
+      var speedUp = 1 - Math.min(roundNo - 1, 2) * 0.1;
+      ai.nextAt = now + (440 + Math.random() * 460) * speedUp;
+    }
+  }
+
+  function updatePlayerHolds(now) {
+    for (var i = 0; i < 2; i++) {
+      var p = players[i];
+      if (versus === 'ai' && i === 1) { p.guardKey = false; continue; }
+      if (p.guardKey) p.guardUntil = Math.max(p.guardUntil, now + 120);
+      // touch half tap-and-hold guard
+      if (p.pointerHold && now - p.pointerHold.downAt >= 320) p.guardUntil = Math.max(p.guardUntil, now + 120);
+      // combo expiry
+      if (p.combo > 0 && now > p.comboExpireAt) p.combo = 0;
+    }
+  }
+
+  function updateGhost(dt) {
+    for (var i = 0; i < 2; i++) {
+      var p = players[i];
+      if (p.ghostHp > p.hp) p.ghostHp = Math.max(p.hp, p.ghostHp - 60 * dt);
+      else p.ghostHp = p.hp;
+    }
+  }
+
+  function update(dt, rdt) {
+    if (rdt === undefined) rdt = dt;
+    var now = performance.now();
+    if (state === 'countdown') {
+      updateCountdown();
+      if (mode === 'camera') analyzeMotion(dt, now);
+      if (state === 'countdown') updateHUD(now);
+    } else if (state === 'playing') {
+      elapsed += rdt;
+      timeLeft -= rdt;
+      if (timeLeft <= 0) { timeLeft = 0; timeUp(); }
+      else {
+        if (mode === 'camera') analyzeMotion(dt, now);
+        if (state === 'playing') {
+          updatePlayerHolds(now);
+          if (versus === 'ai') updateAI(now);
+        }
+      }
+      updateHUD(now);
+    } else if (state === 'roundover') {
+      if (mode === 'camera') analyzeMotion(dt, now);
+      updateRoundover(rdt, now);
+      updateHUD(now);
+    } else if (state === 'paused') {
+      // frozen
+    }
+    updateGhost(dt);
+  }
+
+  /* =========================================================
+     HUD DOM updates
+     ========================================================= */
+  var hpFillEls = [$('hp-fill-p1'), $('hp-fill-p2')];
+  var hpGhostEls = [$('hp-ghost-p1'), $('hp-ghost-p2')];
+  var hpNumEls = [$('hp-num-p1'), $('hp-num-p2')];
+  var hpBlockEls = [$('hp-p1'), $('hp-p2')];
+  var comboEls = [$('combo-p1'), $('combo-p2')];
+  var comboNumEls = [$('combo-num-p1'), $('combo-num-p2')];
+  var dotsEls = [$('dots-p1'), $('dots-p2')];
+  var gFillEls = [$('g-fill-p1'), $('g-fill-p2')];
+  var gStatusEls = [$('g-status-p1'), $('g-status-p2')];
+  var gJabEls = [$('g-jab-p1'), $('g-jab-p2')];
+  var gHookEls = [$('g-hook-p1'), $('g-hook-p2')];
+
+  function updateDots() {
+    if (dotsBuiltFor !== winsNeeded) {
+      dotsBuiltFor = winsNeeded;
+      for (var s = 0; s < 2; s++) {
+        dotsEls[s].innerHTML = '';
+        for (var k = 0; k < winsNeeded; k++) {
+          var d = document.createElement('i'); d.className = 'dot'; dotsEls[s].appendChild(d);
+        }
+      }
+    }
+    for (var p = 0; p < 2; p++) {
+      var ds = dotsEls[p].children;
+      for (var j = 0; j < ds.length; j++) ds[j].classList.toggle('on', j < wins[p]);
+    }
+  }
+
+  function updateHUD(now, force) {
+    if (hud.hidden) return;
+    var tl = Math.max(0, Math.ceil(timeLeft));
+    if (tl !== lastTimerTxt) { $('timer').textContent = String(tl); lastTimerTxt = tl; }
+    var pct = clamp((timeLeft / roundSeconds) * 100, 0, 100);
+    if (force || Math.abs(pct - lastTimerPct) > 0.15) { $('time-fill').style.width = pct.toFixed(1) + '%'; lastTimerPct = pct; }
+    var low = timeLeft <= 10 && (state === 'playing' || state === 'countdown');
+    if (low !== lastLow) {
+      $('timer').classList.toggle('low', low);
+      $('time-fill').classList.toggle('low', low);
+      lastLow = low;
+    }
+    for (var i = 0; i < 2; i++) {
+      var p = players[i];
+      hpFillEls[i].style.width = Math.max(0, (p.hp / p.maxHp) * 100).toFixed(1) + '%';
+      hpGhostEls[i].style.width = Math.max(0, (p.ghostHp / p.maxHp) * 100).toFixed(1) + '%';
+      var hn = String(Math.max(0, Math.ceil(p.hp)));
+      if (hn !== lastHpNum[i]) { hpNumEls[i].textContent = hn; lastHpNum[i] = hn; }
+      hpFillEls[i].classList.toggle('low', p.hp <= 30);
+      hpBlockEls[i].classList.toggle('hurt', (now - p.hitStart) < 240 && p.hitType !== 'guard');
+      var showCombo = p.combo >= 2;
+      if (showCombo !== lastComboShow[i]) { comboEls[i].classList.toggle('show', showCombo); lastComboShow[i] = showCombo; }
+      if (showCombo) {
+        var ct = String(p.combo);
+        if (ct !== lastComboNum[i]) { comboNumEls[i].textContent = ct; lastComboNum[i] = ct; }
+      } else { lastComboNum[i] = ''; }
+    }
+    if (mode === 'camera' && !gaugesEl.hidden) updateGauges();
+  }
+
+  function updateGauges() {
+    for (var i = 0; i < 2; i++) {
+      var z = zones[i];
+      var maxE = Math.max(0.001, z.needH * 1.25);
+      gFillEls[i].style.width = clamp((z.eS / maxE) * 100, 0, 100).toFixed(1) + '%';
+      gJabEls[i].style.left = clamp((z.needJ / maxE) * 100, 0, 100).toFixed(1) + '%';
+      gHookEls[i].style.left = clamp((z.needH / maxE) * 100, 0, 100).toFixed(1) + '%';
+      var cls = z.status;
+      if (cls !== gLastCls[i]) { gFillEls[i].className = 'g-fill ' + cls; gLastCls[i] = cls; }
+      if (z.statusText !== gLastTxt[i]) {
+        gStatusEls[i].textContent = z.statusText;
+        gStatusEls[i].className = 'g-status ' + cls;
+        gLastTxt[i] = z.statusText;
+      }
+    }
+  }
+
+  /* =========================================================
+     Render
+     ========================================================= */
+  function drawCameraOverlay(sc, now) {
+    var c = gctx;
+    // zone tints
+    var g1 = c.createLinearGradient(0, 0, W * 0.5, 0);
+    g1.addColorStop(0, 'rgba(47,240,255,0.16)'); g1.addColorStop(1, 'rgba(47,240,255,0.0)');
+    c.fillStyle = g1; c.fillRect(0, 0, W * 0.5, H);
+    var g2 = c.createLinearGradient(W, 0, W * 0.5, 0);
+    g2.addColorStop(0, 'rgba(255,122,47,0.16)'); g2.addColorStop(1, 'rgba(255,122,47,0.0)');
+    c.fillStyle = g2; c.fillRect(W * 0.5, 0, W * 0.5, H);
+
+    // centre dashed divider
+    var top = hud.hidden ? 0 : hud.getBoundingClientRect().bottom;
+    c.save();
+    c.strokeStyle = 'rgba(255,255,255,0.62)';
+    c.lineWidth = Math.max(2, 2.6 * sc.S);
+    c.setLineDash([14 * sc.S, 12 * sc.S]);
+    c.shadowColor = 'rgba(47,240,255,0.8)'; c.shadowBlur = 10;
+    c.beginPath(); c.moveTo(W / 2, top + 4); c.lineTo(W / 2, H - 4); c.stroke();
+    c.setLineDash([]);
+    c.restore();
+
+    // centre VS medallion just below the floating toolbar
+    var tbR = toolbar.hidden ? null : toolbar.getBoundingClientRect();
+    var vy = (tbR ? tbR.bottom : top) + 26 * Math.max(0.8, sc.S);
+    c.save();
+    c.beginPath(); c.arc(W / 2, vy, 17 * Math.max(0.8, sc.S), 0, TAU);
+    c.fillStyle = 'rgba(8,7,24,0.8)'; c.fill();
+    c.lineWidth = 2; c.strokeStyle = 'rgba(255,255,255,0.55)'; c.stroke();
+    c.fillStyle = '#fff'; c.font = '900 ' + Math.round(13 * Math.max(0.8, sc.S)) + 'px ' + FONT;
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('VS', W / 2, vy + 0.5);
+    c.restore();
+  }
+
+  function drawRing(sc, now) {
+    var c = gctx, cx = sc.cx, fy = sc.floorY, R = sc.ringHalf, bh = sc.bh, k = bh / 200;
+    var postTop = sc.postTop, postBot = fy + R * 0.14;
+
+    // arena glow
+    var g = c.createRadialGradient(cx, fy - bh * 0.55, 8, cx, fy - bh * 0.55, Math.max(R * 1.6, bh * 2.2));
+    g.addColorStop(0, 'rgba(130,150,255,0.18)'); g.addColorStop(0.6, 'rgba(60,40,120,0.06)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+
+    // posts
+    for (var s = -1; s <= 1; s += 2) {
+      var px = cx + s * R;
+      var pg = c.createLinearGradient(0, postTop, 0, postBot);
+      if (s < 0) { pg.addColorStop(0, '#7ff7ff'); pg.addColorStop(1, '#0d4fb0'); }
+      else { pg.addColorStop(0, '#ffc27a'); pg.addColorStop(1, '#a81c2e'); }
+      c.save();
+      c.shadowColor = s < 0 ? 'rgba(47,240,255,0.75)' : 'rgba(255,122,47,0.75)'; c.shadowBlur = 16;
+      c.fillStyle = pg;
+      rr(c, px - 5.5 * k, postTop, 11 * k, postBot - postTop, 5 * k); c.fill();
+      c.restore();
+      c.beginPath(); c.arc(px, postTop, 8 * k, 0, TAU);
+      c.fillStyle = s < 0 ? '#bdf7ff' : '#ffd9b0'; c.fill();
+    }
+
+    // three ropes (slight sag), cyan → white → orange
+    for (var r = 0; r < 3; r++) {
+      var ry = postTop + (postBot - postTop) * (0.16 + r * 0.24);
+      var sag = (5 + r * 2.5) * k;
+      var rg = c.createLinearGradient(cx - R, 0, cx + R, 0);
+      rg.addColorStop(0, 'rgba(47,240,255,0.95)'); rg.addColorStop(0.5, 'rgba(255,255,255,0.9)'); rg.addColorStop(1, 'rgba(255,122,47,0.95)');
+      c.save();
+      c.lineCap = 'round';
+      c.strokeStyle = 'rgba(4,6,22,0.55)'; c.lineWidth = Math.max(3, 5.4 * k);
+      c.beginPath(); c.moveTo(cx - R, ry + 2 * k); c.quadraticCurveTo(cx, ry + sag + 2 * k, cx + R, ry + 2 * k); c.stroke();
+      c.shadowColor = 'rgba(255,255,255,0.55)'; c.shadowBlur = 8;
+      c.strokeStyle = rg; c.lineWidth = Math.max(2, 3.0 * k);
+      c.beginPath(); c.moveTo(cx - R, ry); c.quadraticCurveTo(cx, ry + sag, cx + R, ry); c.stroke();
+      c.restore();
+    }
+
+    // floor mat (perspective trapezoid)
+    var bw = R * 0.86, fw = R * 1.02;
+    var backY = fy - bh * 0.05, frontY = sc.frontY;
+    c.save();
+    c.beginPath();
+    c.moveTo(cx - bw, backY); c.lineTo(cx + bw, backY); c.lineTo(cx + fw, frontY); c.lineTo(cx - fw, frontY); c.closePath();
+    var fg = c.createLinearGradient(0, backY, 0, frontY);
+    fg.addColorStop(0, '#1c2f78'); fg.addColorStop(0.5, '#26409c'); fg.addColorStop(1, '#122052');
+    c.fillStyle = fg; c.fill();
+    c.clip();
+    // spotlight circle in centre of mat
+    var sg = c.createRadialGradient(cx, (backY + frontY) / 2, 4, cx, (backY + frontY) / 2, R * 0.7);
+    sg.addColorStop(0, 'rgba(160,210,255,0.28)'); sg.addColorStop(1, 'rgba(160,210,255,0)');
+    c.fillStyle = sg; c.beginPath(); c.ellipse(cx, (backY + frontY) / 2, R * 0.78, (frontY - backY) * 0.52, 0, 0, TAU); c.fill();
+    // mat ring emblem
+    c.strokeStyle = 'rgba(255,255,255,0.16)'; c.lineWidth = 2.5 * k;
+    c.beginPath(); c.ellipse(cx, (backY + frontY) / 2 + 2 * k, R * 0.42, (frontY - backY) * 0.30, 0, 0, TAU); c.stroke();
+    // mat text
+    c.fillStyle = 'rgba(220,236,255,0.30)';
+    c.font = '900 ' + Math.round(15 * k) + 'px ' + FONT;
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('MOTION BOXING 2P', cx, frontY - (frontY - backY) * 0.26);
+    c.restore();
+    // front edge
+    c.save();
+    c.strokeStyle = 'rgba(140,200,255,0.9)'; c.lineWidth = Math.max(2, 3 * k);
+    c.shadowColor = 'rgba(47,240,255,0.8)'; c.shadowBlur = 12;
+    c.beginPath(); c.moveTo(cx - fw, frontY); c.lineTo(cx + fw, frontY); c.stroke();
+    c.restore();
+
+    // corner pads between boxers (tiny team-coloured corner of ring)
+    c.save();
+    c.fillStyle = 'rgba(47,240,255,0.30)'; rr(c, cx - fw, frontY - 10 * k, 20 * k, 12 * k, 4 * k); c.fill();
+    c.fillStyle = 'rgba(255,122,47,0.30)'; rr(c, cx + fw - 20 * k, frontY - 10 * k, 20 * k, 12 * k, 4 * k); c.fill();
+    c.restore();
+  }
+
+  function drawArmGlove(sh, g, R, col, skin, front, p, ext, now, isHook) {
+    var c = gctx;
+    var dx = g.x - sh.x, dy = g.y - sh.y, d = Math.hypot(dx, dy) || 1;
+    var ex = g.x - (dx / d) * (R * 0.7), ey = g.y - (dy / d) * (R * 0.7);
+    // arm
+    c.strokeStyle = skin; c.lineWidth = front ? 16 : 14; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(sh.x, sh.y); c.lineTo(ex, ey); c.stroke();
+    // punch trail
+    if (front && ext > 0.1) {
+      for (var t = 1; t <= 3; t++) {
+        c.globalAlpha = (0.20 / t) * ext;
+        c.fillStyle = col.main;
+        c.beginPath(); c.arc(g.x - t * 20 * ext, g.y + (isHook ? -t * 5 * ext : t * 2 * ext), R * (1 - t * 0.08), 0, TAU); c.fill();
+      }
+      c.globalAlpha = 1;
+    }
+    // cuff
+    c.save();
+    c.translate(g.x - (dx / d) * R * 0.86, g.y - (dy / d) * R * 0.86);
+    c.rotate(Math.atan2(dy, dx));
+    c.fillStyle = '#f4f7ff';
+    rr(c, -7, -R * 0.62, 12, R * 1.24, 5); c.fill();
+    c.restore();
+    // glove
+    var gg = c.createRadialGradient(g.x - R * 0.35, g.y - R * 0.4, R * 0.15, g.x, g.y, R * 1.05);
+    gg.addColorStop(0, '#ffffff'); gg.addColorStop(0.28, col.main); gg.addColorStop(1, col.deep);
+    c.fillStyle = gg;
+    c.beginPath(); c.arc(g.x, g.y, R, 0, TAU); c.fill();
+    c.strokeStyle = 'rgba(6,8,30,0.45)'; c.lineWidth = 2.5; c.stroke();
+    // thumb
+    c.fillStyle = col.main;
+    c.beginPath(); c.ellipse(g.x - R * 0.18, g.y + R * 0.72, R * 0.42, R * 0.34, 0.2, 0, TAU); c.fill();
+    c.strokeStyle = 'rgba(6,8,30,0.35)'; c.lineWidth = 2; c.stroke();
+    // shine
+    c.strokeStyle = 'rgba(255,255,255,0.75)'; c.lineWidth = R * 0.14; c.lineCap = 'round';
+    c.beginPath(); c.arc(g.x, g.y, R * 0.66, Math.PI * 1.12, Math.PI * 1.5); c.stroke();
+    // hit flash outline
+    if (now - p.hitStart < 170) {
+      c.strokeStyle = 'rgba(255,255,255,' + (0.7 * (1 - (now - p.hitStart) / 170)).toFixed(3) + ')';
+      c.lineWidth = 4; c.beginPath(); c.arc(g.x, g.y, R + 3, 0, TAU); c.stroke();
+    }
+  }
+
+  function drawBoxer(p, sc, now) {
+    var c = gctx;
+    var bh = sc.bh, u = bh / 200, S = sc.S;
+    var isP1 = p.i === 0;
+    var col = isP1
+      ? { main: '#35e6ff', deep: '#1a7dff', dark: '#0a3f9c' }
+      : { main: '#ff9a3d', deep: '#ff3d3d', dark: '#9c1620' };
+    var skin = '#f7c79e', skinD = '#d99a6c';
+
+    // shadow
+    c.save();
+    c.globalAlpha = 0.45; c.fillStyle = '#000';
+    c.beginPath(); c.ellipse(p.x, sc.floorY + 8 * u, bh * 0.31, bh * 0.07, 0, 0, TAU); c.fill();
+    c.restore();
+
+    var pt = (now - p.punchStart) / 1000 / p.punchDur;
+    var ext = 0;
+    if (pt >= 0 && pt <= 1) ext = pt < 0.30 ? easeOutCubic(pt / 0.30) : 1 - Math.pow((pt - 0.30) / 0.70, 1.6);
+    var isHook = p.punchType === 'hook';
+    var ht = (now - p.hitStart) / 1000 / p.hitDur;
+    var hitK = (ht >= 0 && ht < 1) ? Math.sin(Math.min(1, ht) * Math.PI) : 0;
+    var hitHeavy = p.hitType === 'hook';
+    var koT = p.ko ? clamp((now - p.koStart) / 750, 0, 1) : 0;
+    var guarding = !p.ko && now < p.guardUntil && ext < 0.12;
+    var bob = Math.sin(now / 280 + p.bobPhase) * 2.4;
+    var by = bob - (guarding ? 5 : 0);
+
+    c.save();
+    c.translate(p.x, sc.floorY);
+    c.scale(p.dir, 1);
+    if (koT > 0) {
+      var kk = 1 - Math.pow(1 - koT, 3);
+      c.translate(-44 * u * kk, -10 * u * Math.sin(kk * Math.PI));
+      c.rotate(-1.22 * kk);
+    } else if (hitK > 0) {
+      c.rotate(-hitK * (hitHeavy ? 0.26 : 0.13));
+      c.translate(-hitK * 9 * u, 0);
+    }
+    c.scale(u, u);
+
+    // ---- legs & boots
+    for (var li = 0; li < 2; li++) {
+      var lx = li === 0 ? -20 : 18;
+      c.strokeStyle = skinD; c.lineWidth = 17; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(lx * 0.72, -76 + by); c.lineTo(lx, -14); c.stroke();
+      c.fillStyle = '#f2f6ff';
+      c.beginPath(); c.ellipse(lx + 5, -8, 20, 10, 0, 0, TAU); c.fill();
+      c.fillStyle = col.deep;
+      c.beginPath(); c.ellipse(lx + 1, -15, 12, 5, 0, 0, TAU); c.fill();
+    }
+
+    // ---- shorts
+    var gs = c.createLinearGradient(0, -108 + by, 0, -58 + by);
+    gs.addColorStop(0, col.main); gs.addColorStop(1, col.deep);
+    c.fillStyle = gs;
+    c.beginPath();
+    c.moveTo(-32, -108 + by); c.lineTo(32, -108 + by); c.lineTo(38, -62 + by);
+    c.lineTo(10, -58 + by); c.lineTo(2, -78 + by); c.lineTo(-6, -58 + by); c.lineTo(-38, -62 + by);
+    c.closePath(); c.fill();
+    c.fillStyle = 'rgba(255,255,255,0.92)';
+    rr(c, -33, -112 + by, 66, 10, 5); c.fill();
+    c.fillStyle = col.deep;
+    rr(c, -8, -111 + by, 16, 8, 4); c.fill();
+
+    // ---- torso (tank)
+    c.fillStyle = skin;
+    rr(c, 0, -158 + by, 18, 24, 6); c.fill();
+    var gt = c.createLinearGradient(0, -156 + by, 0, -100 + by);
+    gt.addColorStop(0, col.main); gt.addColorStop(1, col.deep);
+    c.fillStyle = gt;
+    c.beginPath();
+    c.moveTo(-28, -102 + by);
+    c.lineTo(-36, -140 + by);
+    c.quadraticCurveTo(-34, -158 + by, -14, -156 + by);
+    c.lineTo(20, -156 + by);
+    c.quadraticCurveTo(40, -156 + by, 40, -136 + by);
+    c.lineTo(30, -102 + by);
+    c.closePath(); c.fill();
+    c.strokeStyle = 'rgba(255,255,255,0.28)'; c.lineWidth = 4; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(-16, -140 + by); c.quadraticCurveTo(8, -132 + by, 30, -138 + by); c.stroke();
+    c.strokeStyle = 'rgba(0,0,0,0.18)'; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(2, -126 + by); c.lineTo(2, -106 + by); c.stroke();
+
+    // ---- head
+    var hx = 8, hy = -180 + by;
+    c.fillStyle = skin;
+    c.beginPath(); c.arc(hx, hy, 26, 0, TAU); c.fill();
+    c.fillStyle = skinD;
+    c.beginPath(); c.arc(hx - 21, hy + 4, 6.5, 0, TAU); c.fill();
+    // headgear shell
+    c.strokeStyle = col.main; c.lineWidth = 12; c.lineCap = 'round';
+    c.beginPath(); c.arc(hx, hy, 22, Math.PI * 0.86, Math.PI * 1.98); c.stroke();
+    c.fillStyle = col.deep;
+    rr(c, hx + 1, hy - 26, 26, 11, 5); c.fill();
+    c.strokeStyle = col.deep; c.lineWidth = 4;
+    c.beginPath(); c.arc(hx - 19, hy + 6, 20, Math.PI * 0.25, Math.PI * 0.62); c.stroke();
+    // eyes / brows / mouth
+    if (p.ko) {
+      c.strokeStyle = '#1d1430'; c.lineWidth = 3.2; c.lineCap = 'round';
+      [[hx + 3, hy - 1], [hx + 17, hy - 1]].forEach(function (e2) {
+        c.beginPath();
+        c.moveTo(e2[0] - 4, e2[1] - 4); c.lineTo(e2[0] + 4, e2[1] + 4);
+        c.moveTo(e2[0] + 4, e2[1] - 4); c.lineTo(e2[0] - 4, e2[1] + 4);
+        c.stroke();
+      });
+    } else {
+      for (var ei = 0; ei < 2; ei++) {
+        var ex = hx + (ei === 0 ? 2 : 16), ey = hy - 2;
+        c.fillStyle = '#fff'; c.beginPath(); c.arc(ex, ey, 5.6, 0, TAU); c.fill();
+        c.fillStyle = '#1c1730'; c.beginPath(); c.arc(ex + 1.8, ey + 0.4, 2.7, 0, TAU); c.fill();
+      }
+      c.strokeStyle = '#2a1d3a'; c.lineWidth = 3.2; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(hx - 3, hy - 10); c.lineTo(hx + 7, hy - 6.5); c.moveTo(hx + 12, hy - 6.5); c.lineTo(hx + 22, hy - 10); c.stroke();
+    }
+    if (p.ko || hitK > 0.25 || ext > 0.35) {
+      c.fillStyle = '#5b1a2a'; c.beginPath(); c.ellipse(hx + 11, hy + 14, 6, 4.5, 0, 0, TAU); c.fill();
+    } else {
+      c.strokeStyle = '#7c3c2f'; c.lineWidth = 2.6; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(hx + 6, hy + 14); c.lineTo(hx + 16, hy + 13); c.stroke();
+    }
+
+    // ---- arms & big gloves
+    var shF = { x: 20, y: -148 + by }, shB = { x: -12, y: -144 + by };
+    var gF, gB;
+    if (p.ko) { gF = { x: 34, y: -138 }; gB = { x: -18, y: -132 }; }
+    else if (guarding) { gF = { x: 38, y: -172 + by }; gB = { x: 18, y: -160 + by }; }
+    else if (ext > 0) {
+      if (isHook) gF = { x: 44 + 96 * ext, y: -136 + by - Math.sin(ext * Math.PI) * 30 };
+      else gF = { x: 42 + 104 * ext, y: -136 + by };
+      gB = { x: 12, y: -116 + by };
+    } else {
+      var idle = Math.sin(now / 300 + p.bobPhase + 0.8);
+      gF = { x: 40 + idle * 2, y: -130 + by + idle * 2.2 };
+      gB = { x: 13, y: -118 + by - idle * 1.8 };
+    }
+    drawArmGlove(shB, gB, 22, col, skinD, false, p, ext, now, false);
+    drawArmGlove(shF, gF, 26, col, skin, true, p, ext, now, isHook && ext > 0);
+
+    // combo aura sparks around the lead glove
+    if (p.combo >= 2 && !p.ko) {
+      c.save(); c.globalCompositeOperation = 'lighter';
+      for (var ci = 0; ci < Math.min(5, p.combo); ci++) {
+        var ang = now / 220 + ci * 1.7;
+        var rxx = gF.x + Math.cos(ang) * (34 + ci * 4), ryy = gF.y - 26 + Math.sin(ang * 1.3) * 14;
+        c.fillStyle = 'rgba(255,210,63,' + (0.35 + Math.min(5, p.combo) * 0.07).toFixed(2) + ')';
+        c.beginPath(); c.arc(rxx, ryy, 4.5, 0, TAU); c.fill();
+      }
+      c.restore();
+    }
+    c.restore();
+
+    // nameplate above the boxer
+    var py = sc.floorY - bh * 1.20;
+    var bwP = 40 * S, bhP = 21 * S;
+    c.save();
+    c.fillStyle = isP1 ? 'rgba(8,40,70,0.82)' : 'rgba(60,20,8,0.82)';
+    rr(c, p.x - bwP / 2, py - bhP / 2, bwP, bhP, bhP / 2); c.fill();
+    c.strokeStyle = isP1 ? 'rgba(47,240,255,0.85)' : 'rgba(255,122,47,0.85)'; c.lineWidth = 1.6; c.stroke();
+    c.fillStyle = isP1 ? '#bdf7ff' : '#ffd9bd';
+    c.font = '900 ' + Math.round(12 * S) + 'px ' + FONT;
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('P' + (p.i + 1), p.x, py + 1);
+    c.restore();
+
+    // KO dizzy stars
+    if (p.ko) {
+      var kt = (now - p.koStart) / 1000;
+      c.save();
+      c.fillStyle = '#ffd23f';
+      var sx0 = p.x - p.dir * bh * 0.42, sy0 = sc.floorY - bh * 0.14;
+      for (var si = 0; si < 3; si++) {
+        var a4 = kt * 4 + si * 2.1;
+        starPath(c, sx0 + Math.cos(a4) * 26 * S, sy0 + Math.sin(a4) * 8 * S, 7 * S, 3.2 * S, 5);
+        c.fill();
+      }
+      c.restore();
+    }
+  }
+
+  function drawEffects(now, S) {
+    var c = gctx, i;
+    // rings
+    for (i = rings.length - 1; i >= 0; i--) {
+      var r = rings[i];
+      var k = (now - r.t0) / r.dur;
+      if (k >= 1) { rings.splice(i, 1); continue; }
+      var ease = 1 - Math.pow(1 - k, 2);
+      c.save();
+      c.globalAlpha = (1 - k) * 0.9;
+      c.strokeStyle = r.color; c.lineWidth = Math.max(1.5, r.lw * (1 - k * 0.5));
+      c.beginPath(); c.arc(r.x, r.y, lerp(r.r0, r.r1, ease), 0, TAU); c.stroke();
+      c.restore();
+    }
+    // bursts (impact flashes)
+    for (i = bursts.length - 1; i >= 0; i--) {
+      var b = bursts[i];
+      var kb = (now - b.t0) / b.dur;
+      if (kb >= 1) { bursts.splice(i, 1); continue; }
+      var ez = 1 - Math.pow(1 - kb, 2);
+      c.save();
+      c.translate(b.x, b.y);
+      c.globalCompositeOperation = 'lighter';
+      if (b.kind === 'hook') {
+        var R = (34 + 46 * ez) * b.size * S;
+        c.globalAlpha = (1 - kb) * 0.95;
+        c.fillStyle = '#ffffff';
+        starPath(c, 0, 0, R, R * 0.42, 10); c.fill();
+        c.fillStyle = b.color; c.globalAlpha = (1 - kb) * 0.8;
+        c.beginPath(); c.arc(0, 0, R * 0.44, 0, TAU); c.fill();
+        c.globalAlpha = (1 - kb);
+        c.strokeStyle = '#ffe98a'; c.lineWidth = Math.max(2, 2.6 * S); c.lineCap = 'round';
+        for (var j = 0; j < 8; j++) {
+          var a2 = (TAU * j) / 8 + 0.5;
+          c.beginPath(); c.moveTo(Math.cos(a2) * R * 0.55, Math.sin(a2) * R * 0.55); c.lineTo(Math.cos(a2) * R * 1.3, Math.sin(a2) * R * 1.3); c.stroke();
+        }
+      } else if (b.kind === 'guard') {
+        var R2 = (20 + 18 * ez) * b.size * S;
+        c.globalAlpha = (1 - kb) * 0.95;
+        c.strokeStyle = b.color; c.lineWidth = Math.max(2, 3.4 * S); c.lineCap = 'round';
+        c.beginPath(); c.arc(0, 0, R2, -1.15, 1.15); c.stroke();
+        c.beginPath(); c.arc(0, 0, R2 * 0.6, -1.15, 1.15); c.stroke();
+      } else {
+        var R3 = (16 + 26 * ez) * b.size * S;
+        c.globalAlpha = (1 - kb);
+        c.strokeStyle = b.color; c.lineWidth = Math.max(2, 3 * S); c.lineCap = 'round';
+        for (var m = 0; m < 6; m++) {
+          var a3 = (TAU * m) / 6 + 0.3;
+          c.beginPath(); c.moveTo(Math.cos(a3) * R3 * 0.45, Math.sin(a3) * R3 * 0.45); c.lineTo(Math.cos(a3) * R3, Math.sin(a3) * R3); c.stroke();
+        }
+        c.globalAlpha = (1 - kb) * 0.9; c.fillStyle = '#ffffff';
+        c.beginPath(); c.arc(0, 0, R3 * 0.28, 0, TAU); c.fill();
+      }
+      c.restore();
+    }
+    // particles
+    for (i = parts.length - 1; i >= 0; i--) {
+      var p = parts[i];
+      var kp = (now - p.t0) / p.dur;
+      if (kp >= 1) { parts.splice(i, 1); continue; }
+      var t = (now - p.t0) / 1000;
+      var px = p.x + p.vx * t, py = p.y + p.vy * t + 520 * t * t;
+      c.save();
+      c.globalCompositeOperation = 'lighter';
+      c.globalAlpha = 1 - kp;
+      c.fillStyle = p.color;
+      c.beginPath(); c.arc(px, py, Math.max(0.6, p.size * (0.35 + 0.65 * (1 - kp))), 0, TAU); c.fill();
+      c.restore();
+    }
+    // floating texts
+    for (i = floats.length - 1; i >= 0; i--) {
+      var f = floats[i];
+      var kf = (now - f.t0) / f.dur;
+      if (kf >= 1) { floats.splice(i, 1); continue; }
+      var fy = f.y - 46 * S * (1 - Math.pow(1 - kf, 2));
+      var pop = kf < 0.18 ? 0.62 + (kf / 0.18) * 0.5 : 1.12 - Math.min(0.12, (kf - 0.18) * 0.4);
+      c.save();
+      c.globalAlpha = kf > 0.72 ? Math.max(0, (1 - kf) / 0.28) : 1;
+      c.font = '900 ' + Math.round(f.size * S * pop) + 'px ' + FONT;
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.lineJoin = 'round';
+      c.lineWidth = Math.max(3, f.size * 0.20 * S); c.strokeStyle = 'rgba(5,4,16,0.92)';
+      c.strokeText(f.text, f.x, fy);
+      c.fillStyle = f.color; c.fillText(f.text, f.x, fy);
+      c.restore();
+    }
+  }
+
+  function render(now) {
+    gctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    gctx.clearRect(0, 0, W, H);
+    if (state === 'start' || state === 'matchover') return;
+
+    var sc = computeScene();
+    applyPlayerPositions(sc);
+
+    gctx.save();
+    if (now < shakeUntil) {
+      var k = (shakeUntil - now) / Math.max(1, (shakeUntil - shakeStart));
+      var mag = shakeMag * k * k;
+      gctx.translate((Math.random() * 2 - 1) * mag, (Math.random() * 2 - 1) * mag);
+    }
+
+    if (mode === 'camera') drawCameraOverlay(sc, now);
+    drawRing(sc, now);
+    drawBoxer(players[0], sc, now);
+    drawBoxer(players[1], sc, now);
+    drawEffects(now, sc.S);
+
+    if (now < flashUntil) {
+      var fa = flashMax * Math.max(0, (flashUntil - now) / Math.max(1, flashUntil - flashStart));
+      gctx.fillStyle = 'rgba(' + flashCol + ',' + fa.toFixed(3) + ')';
+      gctx.fillRect(-40, -40, W + 80, H + 80);
+    }
+    gctx.restore();
+  }
+
+  /* =========================================================
+     Main loop
+     ========================================================= */
+  function loop(ts) {
+    requestAnimationFrame(loop);
+    if (!lastTs) lastTs = ts;
+    var raw = (ts - lastTs) / 1000;
+    lastTs = ts;
+    if (raw < 0) raw = 0;
+    var dt = raw > 0.05 ? 0.05 : raw;
+    var rdt = raw > 0.3 ? 0.3 : raw;
+    update(dt, rdt);
+    render(performance.now());
+  }
+
+  /* =========================================================
+     Settings UI sync / panels
+     ========================================================= */
+  function syncSettingsUI() {
+    var groups = [
+      ['#versus-options', 'versus', versus],
+      ['#input-options', 'input', mode],
+      ['#rounds-options', 'rounds', String(maxRounds)],
+      ['#time-options', 'time', String(roundSeconds)],
+      ['#sens-options', 'sens', sensKey]
+    ];
+    for (var g = 0; g < groups.length; g++) {
+      var btns = document.querySelectorAll(groups[g][0] + ' button');
+      for (var b = 0; b < btns.length; b++) {
+        var on = btns[b].getAttribute('data-' + groups[g][1]) === groups[g][2];
+        btns[b].classList.toggle('active', on);
+        btns[b].setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
+    }
+    $('sens-label').textContent = SENS[sensKey].label;
+    winsNeeded = maxRounds === 1 ? 1 : 2;
+    dotsBuiltFor = -1;
+    syncCamUI();
+    updateDots();
+  }
+
+  function positionFloaters() {
+    if (hud.hidden) { toolbar.style.top = '6px'; }
+    var hudR = hud.getBoundingClientRect();
+    var top = (hud.hidden ? 6 : hudR.bottom) + 4;
+    toolbar.style.top = Math.round(top) + 'px';
+    var tb = toolbar.hidden ? { bottom: top - 4 } : toolbar.getBoundingClientRect();
+    var camTop = Math.round(tb.bottom + 6);
+    camAdjust.style.top = camTop + 'px';
+    var zTop = camAdjust.hidden ? (toolbar.hidden ? camTop : camTop) : Math.round(camAdjust.getBoundingClientRect().bottom + 6);
+    if (camAdjust.hidden) zTop = Math.round(tb.bottom + 6);
+    zoneTags.style.top = zTop + 'px';
+  }
+
+  function syncPanels() {
+    var now = performance.now();
+    app.setAttribute('data-state', state);
+    var inMatch = state === 'countdown' || state === 'playing' || state === 'paused' || state === 'roundover';
+    var inLive = state === 'countdown' || state === 'playing' || state === 'roundover';
+
+    $('screen-start').hidden = state !== 'start';
+    $('screen-pause').hidden = state !== 'paused';
+    $('screen-result').hidden = state !== 'matchover';
+    hud.hidden = !inMatch;
+    toolbar.hidden = !inLive;
+    var camOn = mode === 'camera' && !!stream;
+    gaugesEl.hidden = !(inMatch && state !== 'paused' && mode === 'camera');
+    zoneTags.hidden = !(camOn && inLive);
+    camAdjust.hidden = !(camOn && inLive);
+    touchPads.hidden = !((state === 'countdown' || state === 'playing') && mode === 'touch');
+    $('pause-cam-wrap').hidden = !(mode === 'camera');
+
+    app.classList.toggle('camera-on', camOn && state !== 'start' && state !== 'matchover');
+    app.classList.toggle('touch-live', state === 'playing' && mode === 'touch');
+
+    $('g-name-p2').textContent = versus === 'ai' ? 'P2 · 🤖 AI 복서' : 'P2 모션';
+    $('zone-tag-p2').textContent = versus === 'ai' ? 'P2 구역 · 🤖 AI' : 'P2 구역 · 오른쪽';
+    $('pad-p2').classList.toggle('ai', versus === 'ai');
+
+    var badgeEl = $('mode-badge');
+    badgeEl.textContent = (mode === 'camera' ? '📷 카메라 모션' : '👆 터치·키보드') + ' · ' + (versus === 'ai' ? '1인 vs AI' : '2인 대전');
+    badgeEl.classList.toggle('touch', mode !== 'camera');
+    $('btn-sens').hidden = mode !== 'camera';
+
+    $('round-label').textContent = maxRounds === 1 ? '단판 승부' : ('ROUND ' + roundNo + ' / ' + maxRounds);
+
+    positionFloaters();
+    updateDots();
+    updateHUD(now, true);
+  }
+
+  /* =========================================================
+     Configuration actions
+     ========================================================= */
+  function setVersus(v) {
+    if (v !== '2p' && v !== 'ai') return;
+    versus = v; syncSettingsUI(); saveSettings(); sfx.beep(660, 0.05);
+  }
+  function setInput(v) {
+    if (v !== 'camera' && v !== 'touch') return;
+    mode = v; syncSettingsUI(); saveSettings(); sfx.beep(660, 0.05);
+  }
+  function setRounds(v) {
+    v = Number(v);
+    if (v !== 1 && v !== 3) return;
+    maxRounds = v; syncSettingsUI(); saveSettings(); sfx.beep(660, 0.05);
+  }
+  function setTime(v) {
+    v = Number(v);
+    if (v !== 45 && v !== 60) return;
+    roundSeconds = v; syncSettingsUI(); saveSettings(); sfx.beep(660, 0.05);
+  }
+  function setSens(v) {
+    if (!SENS[v]) return;
+    sensKey = v; syncSettingsUI(); saveSettings(); sfx.beep(660, 0.05);
+  }
+
+  function toggleFullscreen() {
+    try {
+      if (!document.fullscreenElement) {
+        var el = document.documentElement;
+        var p = el.requestFullscreen ? el.requestFullscreen() : null;
+        if (p && p.catch) p.catch(function () {});
+      } else if (document.exitFullscreen) {
+        var q = document.exitFullscreen();
+        if (q && q.catch) q.catch(function () {});
+      }
+    } catch (e) {}
+  }
+
+  /* =========================================================
+     Touch pads & taps
+     ========================================================= */
+  var padBtns = document.querySelectorAll('.pad-btn');
+  for (var pb = 0; pb < padBtns.length; pb++) {
+    (function (btn) {
+      var idx = Number(btn.getAttribute('data-p'));
+      var act = btn.getAttribute('data-act');
+      function down(e) {
+        if (state !== 'playing' || mode !== 'touch') return;
+        if (versus === 'ai' && idx === 1) return;
+        e.preventDefault();
+        ensureAudio();
+        if (act === 'jab') doAttack(idx, 'jab', 'pad');
+        else if (act === 'hook') doAttack(idx, 'hook', 'pad');
+        else if (act === 'guard') {
+          players[idx].guardKey = true;
+          players[idx].guardUntil = Math.max(players[idx].guardUntil, performance.now() + 200);
+          btn.classList.add('held');
+        }
+      }
+      function up(e) {
+        if (act === 'guard') { players[idx].guardKey = false; btn.classList.remove('held'); }
+      }
+      btn.addEventListener('pointerdown', down);
+      btn.addEventListener('pointerup', up);
+      btn.addEventListener('pointercancel', up);
+      btn.addEventListener('pointerleave', up);
+      btn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    })(padBtns[pb]);
+  }
+
+  gameCanvas.addEventListener('pointerdown', function (e) {
+    if (state !== 'playing' || mode !== 'touch') return;
+    var idx = e.clientX < W / 2 ? 0 : 1;
+    if (versus === 'ai' && idx === 1) return;
+    e.preventDefault();
+    ensureAudio();
+    var now = performance.now();
+    var p = players[idx];
+    var dbl = now - p.lastTapAt < 300;
+    // double tap = hook: let the hook follow the quick lead jab immediately
+    if (dbl && p.punchType === 'jab' && now < p.attackCdUntil && now - p.punchStart < 300) p.attackCdUntil = 0;
+    if (dbl) doAttack(idx, 'hook', 'tap');
+    else doAttack(idx, 'jab', 'tap');
+    p.lastTapAt = now;
+    p.pointerHold = { id: e.pointerId, downAt: now };
+  }, { passive: false });
+
+  function releasePointer(e) {
+    for (var i = 0; i < 2; i++) {
+      var p = players[i];
+      if (p.pointerHold && (e === undefined || p.pointerHold.id === e.pointerId)) p.pointerHold = null;
+    }
+  }
+  window.addEventListener('pointerup', releasePointer);
+  window.addEventListener('pointercancel', releasePointer);
+
+  /* =========================================================
+     Events
+     ========================================================= */
+  var versusBtns = document.querySelectorAll('#versus-options button');
+  for (var vb = 0; vb < versusBtns.length; vb++) {
+    (function (btn) { btn.addEventListener('click', function () { ensureAudio(); setVersus(btn.getAttribute('data-versus')); }); })(versusBtns[vb]);
+  }
+  var inputBtns = document.querySelectorAll('#input-options button');
+  for (var ib = 0; ib < inputBtns.length; ib++) {
+    (function (btn) { btn.addEventListener('click', function () { ensureAudio(); setInput(btn.getAttribute('data-input')); }); })(inputBtns[ib]);
+  }
+  var roundsBtns = document.querySelectorAll('#rounds-options button');
+  for (var rb = 0; rb < roundsBtns.length; rb++) {
+    (function (btn) { btn.addEventListener('click', function () { ensureAudio(); setRounds(btn.getAttribute('data-rounds')); }); })(roundsBtns[rb]);
+  }
+  var timeBtns = document.querySelectorAll('#time-options button');
+  for (var tb2 = 0; tb2 < timeBtns.length; tb2++) {
+    (function (btn) { btn.addEventListener('click', function () { ensureAudio(); setTime(btn.getAttribute('data-time')); }); })(timeBtns[tb2]);
+  }
+  var sensBtns = document.querySelectorAll('#sens-options button');
+  for (var sb = 0; sb < sensBtns.length; sb++) {
+    (function (btn) { btn.addEventListener('click', function () { ensureAudio(); setSens(btn.getAttribute('data-sens')); }); })(sensBtns[sb]);
+  }
+
+  $('btn-start').addEventListener('click', function () { ensureAudio(); startMatch(); });
+
+  $('btn-sens').addEventListener('click', function () {
+    ensureAudio();
+    var idx = SENS_ORDER.indexOf(sensKey);
+    setSens(SENS_ORDER[(idx + 1) % SENS_ORDER.length]);
+  });
+
+  $('btn-mute').addEventListener('click', function () { setMuted(!muted); if (!muted) { ensureAudio(); sfx.beep(760, 0.06); } });
+  $('btn-mute-start').addEventListener('click', function () { setMuted(!muted); if (!muted) { ensureAudio(); sfx.beep(760, 0.06); } });
+
+  $('btn-full').addEventListener('click', function () { ensureAudio(); toggleFullscreen(); });
+
+  $('btn-rot').addEventListener('click', function () { ensureAudio(); rotateCameraView(); sfx.beep(660, 0.05); });
+  $('btn-rot-start').addEventListener('click', function () { ensureAudio(); rotateCameraView(); sfx.beep(660, 0.05); });
+  $('btn-rot-pause').addEventListener('click', function () { ensureAudio(); rotateCameraView(); sfx.beep(660, 0.05); });
+  $('btn-mirror').addEventListener('click', function () { ensureAudio(); toggleCameraMirror(); sfx.beep(660, 0.05); });
+  $('btn-mirror-start').addEventListener('click', function () { ensureAudio(); toggleCameraMirror(); sfx.beep(660, 0.05); });
+  $('btn-mirror-pause').addEventListener('click', function () { ensureAudio(); toggleCameraMirror(); sfx.beep(660, 0.05); });
+
+  $('btn-pause').addEventListener('click', function () { togglePause(); });
+  $('btn-resume').addEventListener('click', function () { ensureAudio(); resumeGame(); });
+  $('btn-quit').addEventListener('click', function () { ensureAudio(); quitToStart(); });
+  $('btn-rematch').addEventListener('click', function () { ensureAudio(); rematch(); });
+  $('btn-settings').addEventListener('click', function () { ensureAudio(); quitToStart(); });
+
+  app.addEventListener('contextmenu', function (e) {
+    if (state === 'playing' || state === 'countdown' || mode === 'touch') e.preventDefault();
+  });
+
+  window.addEventListener('keydown', function (e) {
+    var k = (e.key || '').toLowerCase();
+    if (e.key === 'Escape' || k === 'p') {
+      if (state === 'playing' || state === 'paused') { togglePause(); e.preventDefault(); }
+      return;
+    }
+    if (k === 'm') { setMuted(!muted); return; }
+    if (k === 'f') { toggleFullscreen(); return; }
+    if (mode !== 'touch' || state !== 'playing') return;
+    if (e.repeat) return;
+    if (k === 'a') { ensureAudio(); doAttack(0, 'jab', 'key'); e.preventDefault(); }
+    else if (k === 's') { ensureAudio(); doAttack(0, 'hook', 'key'); e.preventDefault(); }
+    else if (k === 'd') {
+      ensureAudio();
+      players[0].guardKey = true;
+      players[0].guardUntil = Math.max(players[0].guardUntil, performance.now() + 200);
+      e.preventDefault();
+    } else if (k === 'j' || k === 'k' || k === 'l') {
+      if (versus === 'ai') return;
+      if (k === 'j') { ensureAudio(); doAttack(1, 'jab', 'key'); }
+      else if (k === 'k') { ensureAudio(); doAttack(1, 'hook', 'key'); }
+      else { ensureAudio(); players[1].guardKey = true; players[1].guardUntil = Math.max(players[1].guardUntil, performance.now() + 200); }
+      e.preventDefault();
+    }
+  });
+  window.addEventListener('keyup', function (e) {
+    var k = (e.key || '').toLowerCase();
+    if (k === 'd') players[0].guardKey = false;
+    else if (k === 'l') players[1].guardKey = false;
+  });
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden && state === 'playing') showPause();
+  });
+  window.addEventListener('pagehide', function () { stopStream(); });
+  window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', function () { setTimeout(resize, 140); });
+  window.addEventListener('pointerdown', ensureAudio, { once: true, passive: true });
+
+  /* =========================================================
+     Debug hook (only with ?debug=1)
+     ========================================================= */
+  if (new URLSearchParams(location.search).has('debug')) {
+    window.__mb2 = {
+      snapshot: function () {
+        var now = performance.now();
+        return {
+          state: state, mode: mode, versus: versus,
+          roundNo: roundNo, maxRounds: maxRounds, winsNeeded: winsNeeded, wins: wins.slice(),
+          roundWinner: roundWinner, roundReason: roundReason,
+          timeLeft: timeLeft, elapsed: elapsed, roundSeconds: roundSeconds,
+          sensKey: sensKey, muted: muted, camRot: camRot, camMirror: camMirror,
+          streamActive: !!(stream && stream.active),
+          bannerVisible: !roundBanner.hidden,
+          countdownText: $('countdown').textContent,
+          countdownClass: $('countdown').className,
+          players: players.map(function (p) {
+            return {
+              hp: p.hp, maxHp: p.maxHp, ghostHp: p.ghostHp, combo: p.combo, maxCombo: p.maxCombo,
+              hits: p.hits, attacks: p.attacks, guardBlocks: p.guardBlocks, guarded: p.guarded,
+              jabHits: p.jabHits, hookHits: p.hookHits,
+              guarding: now < p.guardUntil, guardUntil: p.guardUntil,
+              hitstun: now < p.hitstunUntil, attackCdMs: Math.max(0, p.attackCdUntil - now),
+              ko: p.ko, punchType: p.punchType, x: p.x
+            };
+          }),
+          zones: zones.map(function (z) {
+            return {
+              e: z.e, eS: z.eS, peak: z.peak, base: z.base, needJ: z.needJ, needH: z.needH,
+              cx: z.cxS, cy: z.cyS, armed: z.armed,
+              cooldownMs: Math.max(0, z.cooldownUntil - now),
+              resetMs: Math.max(0, REARM_FORCE_MS - (now - z.resetAt)),
+              guardHits: z.guardHits, guard: now < z.guardUntil,
+              lastAttackAt: z.lastAttackAt, lastAttackType: z.lastAttackType,
+              status: z.status, statusText: z.statusText, lastTrigger: z.lastTrigger
+            };
+          })
+        };
+      },
+      setHp: function (i, hp) { players[i].hp = clamp(Number(hp), 0, MAX_HP); updateHUD(performance.now(), true); return players[i].hp; },
+      setTimeLeft: function (s) { timeLeft = Math.max(0.05, Number(s)); return timeLeft; },
+      setGuard: function (i, ms) { players[i].guardUntil = performance.now() + Number(ms || 0); return players[i].guardUntil; },
+      strike: function (i, type) { return doAttack(Number(i), type === 'hook' ? 'hook' : 'jab', 'debug'); },
+      skipCountdown: function () { if (state === 'countdown') beginPlaying(); },
+      clearEffects: clearEffects
+    };
+  }
+
+  /* =========================================================
+     Init
+     ========================================================= */
+  loadPrefs();
+  resize();
+  syncSettingsUI();
+  syncMuteUI();
+  syncPanels();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
